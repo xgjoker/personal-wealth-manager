@@ -30,6 +30,18 @@ interface RowState {
   rawInput: string;
 }
 
+const CURRENCIES: CurrencyCode[] = ['CAD', 'USD', 'EUR', 'GBP', 'CNY', 'HKD'];
+
+function formatPeriodDelta(value: number, currency: CurrencyCode) {
+  return (value > 0 ? '+' : '') + formatCurrency(value, currency);
+}
+
+function amountColor(value: number) {
+  if (value < 0) return 'text-rose-400';
+  if (value > 0) return 'text-emerald-400';
+  return 'text-slate-300';
+}
+
 export default function MonthlyReview() {
   const { selectedMonth, isHistorical, currencyMode, defaultCurrency } = useAppContext();
 
@@ -47,7 +59,8 @@ export default function MonthlyReview() {
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [filterMode, setFilterMode] = useState<'all' | 'pending' | 'updated' | 'liabilities' | 'assets'>('all');
+  const [filterMode, setFilterMode] = useState<'all' | 'pending' | 'updated' | 'liabilities' | 'assets' | 'negative'>('all');
+  const isNative = currencyMode === 'native';
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
@@ -233,9 +246,16 @@ export default function MonthlyReview() {
 
   const pendingCount = reviewRows.length - updatedCount;
 
+  const valuedRows = useMemo(() => reviewRows.map(row => {
+    const value = rowStates[row.position.id]?.value ?? 0;
+    return { row, value, delta: value - (row.priorSnapshot?.nativeValue ?? 0) };
+  }), [reviewRows, rowStates]);
+
+  const negativeCount = valuedRows.filter(({ delta }) => delta < 0).length;
+
   const filteredRows = useMemo(() => {
-    return reviewRows.filter((row: MonthlyReviewRow) => {
-      const q = searchQuery.toLowerCase().trim();
+    const q = searchQuery.toLowerCase().trim();
+    return valuedRows.filter(({ row, delta }) => {
       const matchesSearch =
         !q ||
         row.position.name.toLowerCase().includes(q) ||
@@ -253,56 +273,42 @@ export default function MonthlyReview() {
       if (filterMode === 'updated') return hasSnap;
       if (filterMode === 'liabilities') return row.position.isLiability;
       if (filterMode === 'assets') return !row.position.isLiability;
+      if (filterMode === 'negative') return delta < 0;
       return true;
     });
-  }, [reviewRows, searchQuery, filterMode]);
+  }, [valuedRows, searchQuery, filterMode]);
 
   const portfolioSummary = useMemo(() => {
-    // For default mode: convert all to defaultCurrency using fxRates (which are already cross-rates to defaultCurrency).
-    // For native mode: group by currency.
-    const CURRENCIES: CurrencyCode[] = ['CAD', 'USD', 'EUR', 'GBP', 'CNY', 'HKD'];
-    const nativeAssets: Record<CurrencyCode, number> = { CAD: 0, USD: 0, EUR: 0, GBP: 0, CNY: 0, HKD: 0 };
-    const nativeLiabilities: Record<CurrencyCode, number> = { CAD: 0, USD: 0, EUR: 0, GBP: 0, CNY: 0, HKD: 0 };
-    let totalAssetsConverted = 0;
-    let totalLiabilitiesConverted = 0;
-    let totalPeriodDeltaConverted = 0;
-
-    reviewRows.forEach((r: MonthlyReviewRow) => {
-      const fx = fxRates[r.position.currency] ?? 1;
-      const val = rowStates[r.position.id]?.value ?? 0;
-      const convertedVal = val * fx;
-      const priorVal = r.priorSnapshot?.nativeValue ?? 0;
-      const priorConverted = priorVal * fx;
-
-      if (r.position.isLiability) {
-        nativeLiabilities[r.position.currency] += val;
-        totalLiabilitiesConverted += convertedVal;
-        totalPeriodDeltaConverted += priorConverted - convertedVal; // debt reduction = positive
+    const pools = new Map<CurrencyCode, { assets: number; liabilities: number; delta: number }>();
+    for (const { row, value, delta } of valuedRows) {
+      const currency = row.position.currency;
+      const pool = pools.get(currency) ?? { assets: 0, liabilities: 0, delta: 0 };
+      if (row.position.isLiability) {
+        pool.liabilities += value;
       } else {
-        nativeAssets[r.position.currency] += val;
-        totalAssetsConverted += convertedVal;
-        totalPeriodDeltaConverted += convertedVal - priorConverted;
+        pool.assets += value;
       }
+      pool.delta += delta;
+      pools.set(currency, pool);
+    }
+    const currencies = CURRENCIES.flatMap(currency => {
+      const pool = pools.get(currency);
+      return pool ? [{ currency, ...pool, netWorth: pool.assets + pool.liabilities }] : [];
     });
+    const converted = currencies.reduce((total, pool) => {
+      const fx = fxRates[pool.currency] ?? 1;
+      return { netWorth: total.netWorth + pool.netWorth * fx, delta: total.delta + pool.delta * fx };
+    }, { netWorth: 0, delta: 0 });
+    return { currencies, converted };
+  }, [valuedRows, fxRates]);
 
-    // Compute native net worth pools
-    const nativeNet: Record<CurrencyCode, number> = { CAD: 0, USD: 0, EUR: 0, GBP: 0, CNY: 0, HKD: 0 };
-    CURRENCIES.forEach(cur => {
-      nativeNet[cur] = nativeAssets[cur] - Math.abs(nativeLiabilities[cur]);
-    });
-
-    return {
-      // Default mode totals
-      totalAssetsConverted,
-      totalLiabilitiesConverted,
-      netWorthConverted: totalAssetsConverted + totalLiabilitiesConverted,
-      totalPeriodDeltaConverted,
-      // Native mode pools (non-zero only shown in UI)
-      nativeAssets,
-      nativeLiabilities,
-      nativeNet,
-    };
-  }, [reviewRows, rowStates, fxRates]);
+  const groupByCurrency = isNative || filterMode === 'negative' || filterMode === 'liabilities';
+  const tableRows = groupByCurrency
+    ? CURRENCIES.flatMap(currency => {
+        const positions = filteredRows.filter(({ row }) => row.position.currency === currency);
+        return positions.length > 0 ? [{ currency, positions }, ...positions] : [];
+      })
+    : filteredRows;
 
   const getCurrencyBadgeClasses = (currency: CurrencyCode) => {
     switch (currency) {
@@ -394,7 +400,7 @@ export default function MonthlyReview() {
       </div>
 
       {/* ── Summary KPI Cards ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
             <span>Total Positions</span>
@@ -425,82 +431,88 @@ export default function MonthlyReview() {
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
-          <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-            <span>Net Worth (Est. {currencyMode === 'native' ? 'Native' : defaultCurrency})</span>
-            <DollarSign className="w-4 h-4 text-emerald-400" />
+
+      </div>
+
+      <section aria-label="Portfolio summary" className="grid gap-3 lg:grid-cols-[3fr_2fr]">
+        <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-slate-100">Estimated Net Worth</h2>
+            <DollarSign className="h-4 w-4 text-emerald-400" />
           </div>
-          {currencyMode === 'native' ? (
-            <div className="flex flex-wrap gap-1.5 mt-1">
-              {(['CAD', 'USD', 'EUR', 'GBP', 'CNY', 'HKD'] as CurrencyCode[])
-                .filter(c => portfolioSummary.nativeNet[c] !== 0)
-                .map(c => (
-                  <span key={c} className="text-xs font-mono font-semibold text-slate-100">
-                    {formatCurrency(portfolioSummary.nativeNet[c], c)}{' '}
-                    <span className="text-slate-500 font-normal">{c}</span>
-                  </span>
-                ))}
+          {!isNative && (
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <span className={`font-mono text-2xl font-bold ${portfolioSummary.converted.netWorth < 0 ? 'text-rose-400' : 'text-slate-100'}`}>
+                {formatCurrency(portfolioSummary.converted.netWorth, defaultCurrency)}
+              </span>
+              <span className="text-xs text-slate-400">{defaultCurrency} consolidated</span>
             </div>
-          ) : (
-            <>
-              <div className="text-xl font-bold font-mono text-slate-100">
-                {formatCurrency(portfolioSummary.netWorthConverted, defaultCurrency)}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">
-                Assets: {formatCurrency(portfolioSummary.totalAssetsConverted, defaultCurrency)}
-              </div>
-            </>
+          )}
+          {portfolioSummary.currencies.length > 0 && (
+            <div className="mt-3 overflow-x-auto rounded-lg border border-slate-800">
+              <table className="w-full text-right text-xs">
+                <thead className="bg-slate-800/60 text-slate-400">
+                  <tr>
+                    <th scope="col" className="px-2 py-2 text-left font-medium sm:px-3">Currency</th>
+                    <th scope="col" className="px-2 py-2 font-medium sm:px-3">Assets</th>
+                    <th scope="col" className="px-2 py-2 font-medium sm:px-3">Liabilities</th>
+                    <th scope="col" className="px-2 py-2 font-medium sm:px-3">Net Worth</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800">
+                  {portfolioSummary.currencies.map(({ currency, assets, liabilities, netWorth }) => (
+                    <tr key={currency} className="font-mono tabular-nums">
+                      <th scope="row" className="px-2 py-2 text-left sm:px-3">
+                        <span className={`rounded-md border px-1.5 py-0.5 ${getCurrencyBadgeClasses(currency)}`}>{currency}</span>
+                      </th>
+                      <td className="whitespace-nowrap px-2 py-2 text-slate-300 sm:px-3">{formatCurrency(assets, currency)}</td>
+                      <td className={`whitespace-nowrap px-2 py-2 sm:px-3 ${liabilities < 0 ? 'text-rose-400' : 'text-slate-400'}`}>
+                        {formatCurrency(liabilities, currency)}
+                      </td>
+                      <td className={`whitespace-nowrap px-2 py-2 font-semibold sm:px-3 ${netWorth < 0 ? 'text-rose-400' : 'text-slate-100'}`}>
+                        {formatCurrency(netWorth, currency)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
-          <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-            <span>Period Net Delta ({currencyMode === 'native' ? 'Native' : defaultCurrency})</span>
-            <TrendingUp className="w-4 h-4 text-slate-500" />
+        <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-slate-100">Period Net Delta</h2>
+            <TrendingUp className="h-4 w-4 text-slate-500" />
           </div>
-          {currencyMode === 'native' ? (
-            <div className="flex flex-wrap gap-1.5 mt-1">
-              {(['CAD', 'USD', 'EUR', 'GBP', 'CNY', 'HKD'] as CurrencyCode[])
-                .filter(c => {
-                  const delta = portfolioSummary.nativeAssets[c] - portfolioSummary.nativeAssets[c]; // placeholder — just show total delta
-                  return delta !== 0;
-                })
-                .map(c => (
-                  <span key={c} className="text-xs font-mono font-semibold text-emerald-400">
-                    {formatCurrency(portfolioSummary.nativeNet[c], c)}{' '}
-                    <span className="text-slate-500 font-normal">{c}</span>
-                  </span>
-                ))}
-              {/* Fallback: show converted delta */}
-              <div className={`text-xl font-bold font-mono ${portfolioSummary.totalPeriodDeltaConverted >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {portfolioSummary.totalPeriodDeltaConverted >= 0 ? '+' : ''}
-                {formatCurrency(portfolioSummary.totalPeriodDeltaConverted, defaultCurrency)}
-              </div>
+          {!isNative && (
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <span className={`font-mono text-2xl font-bold ${amountColor(portfolioSummary.converted.delta)}`}>
+                {formatPeriodDelta(portfolioSummary.converted.delta, defaultCurrency)}
+              </span>
+              <span className="text-xs text-slate-400">{defaultCurrency} consolidated</span>
             </div>
-          ) : (
-            <>
-              <div
-                className={`text-xl font-bold font-mono ${
-                  portfolioSummary.totalPeriodDeltaConverted >= 0
-                    ? 'text-emerald-400'
-                    : 'text-rose-400'
-                }`}
-              >
-                {portfolioSummary.totalPeriodDeltaConverted >= 0 ? '+' : ''}
-                {formatCurrency(portfolioSummary.totalPeriodDeltaConverted, defaultCurrency)}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-0.5">
-                vs. {getMonthLabel(getPreviousMonth(selectedMonth))}
-              </div>
-            </>
+          )}
+          <p className="mt-1 text-xs text-slate-400">vs. {getMonthLabel(getPreviousMonth(selectedMonth))}</p>
+          {portfolioSummary.currencies.length > 0 && (
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {portfolioSummary.currencies.map(({ currency, delta }) => (
+                <li key={currency} className={`flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 rounded-lg border px-3 py-2 ${getCurrencyBadgeClasses(currency)}`}>
+                  <span className="text-xs font-semibold">{currency}</span>
+                  <span className={`font-mono text-sm font-semibold tabular-nums ${amountColor(delta)}`}>
+                    {formatPeriodDelta(delta, currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
-      </div>
+      </section>
 
       {/* ── Toolbar: Search, Filters & Quick Actions ── */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 flex-1">
-          <div className="relative flex-1 max-w-md">
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          <div className="relative min-w-48 flex-1 max-w-md">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -520,7 +532,7 @@ export default function MonthlyReview() {
             )}
           </div>
 
-          <div className="flex items-center bg-slate-800 border border-slate-700 rounded-lg p-0.5 overflow-x-auto text-xs">
+          <div className="flex flex-wrap items-center bg-slate-800 border border-slate-700 rounded-lg p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setFilterMode('all')}
@@ -576,6 +588,18 @@ export default function MonthlyReview() {
             >
               Liabilities
             </button>
+            <button
+              type="button"
+              aria-pressed={filterMode === 'negative'}
+              onClick={() => setFilterMode('negative')}
+              className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap ${
+                filterMode === 'negative'
+                  ? 'bg-rose-500/20 text-rose-300 font-medium'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Negative Delta ({negativeCount})
+            </button>
           </div>
         </div>
 
@@ -615,7 +639,7 @@ export default function MonthlyReview() {
                 <th className="py-3 px-3 text-right">Prior Valuation</th>
                 <th className="py-3 px-3 text-right">New Valuation Input</th>
                 <th className="py-3 px-3 text-right">Period Delta</th>
-                <th className="py-3 px-3 text-right">{currencyMode === 'native' ? 'Native Equiv.' : `${defaultCurrency} Equiv.`}</th>
+                <th className="py-3 px-3 text-right">{isNative ? 'Native Value' : `${defaultCurrency} Equiv.`}</th>
                 <th className="py-3 px-3">Audit Note</th>
                 <th className="py-3 px-3 text-center">Status</th>
                 <th className="py-3 px-3 text-center">Save</th>
@@ -659,13 +683,31 @@ export default function MonthlyReview() {
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-slate-500 text-sm">
                     <Wallet className="w-8 h-8 mx-auto mb-2 opacity-40 text-slate-400" />
-                    {searchQuery
-                      ? 'No positions match your search query.'
+                    {searchQuery.trim() || filterMode !== 'all'
+                      ? 'No positions match the current filters.'
                       : 'No positions available for monthly review.'}
                   </td>
                 </tr>
               ) : (
-                filteredRows.map((row: MonthlyReviewRow) => {
+                tableRows.map(item => {
+                  if ('positions' in item) {
+                    const { currency, positions } = item;
+                    const subtotal = positions.reduce((total, { delta }) => total + delta, 0);
+                    return (
+                      <tr key={currency} className="bg-slate-800/70">
+                        <th colSpan={4} className="px-4 py-2 text-left text-xs font-medium text-slate-300">
+                          <span className={`mr-2 rounded-md border px-2 py-0.5 font-mono ${getCurrencyBadgeClasses(currency)}`}>{currency}</span>{' '}
+                          {positions.length} {positions.length === 1 ? 'position' : 'positions'}
+                        </th>
+                        <td className={`whitespace-nowrap px-3 py-2 text-right font-mono text-xs font-semibold ${amountColor(subtotal)}`}>
+                          {formatPeriodDelta(subtotal, currency)}
+                        </td>
+                        <td colSpan={4} className="px-3 py-2 text-xs text-slate-400">Period delta subtotal</td>
+                      </tr>
+                    );
+                  }
+
+                  const { row, value: currentVal, delta } = item;
                   const pos = row.position;
                   const isLiability = pos.isLiability;
                   const state = rowStates[pos.id] ?? {
@@ -678,20 +720,7 @@ export default function MonthlyReview() {
                   const hasCurrentSnapshot = row.currentSnapshot !== null;
                   const hasPriorSnapshot = row.priorSnapshot !== null;
                   const priorVal = row.priorSnapshot?.nativeValue ?? 0;
-                  const currentVal = state.value;
-                  const delta = currentVal - priorVal;
-
-                  // Delta coloring logic:
-                  // For asset: delta > 0 is green, delta < 0 is rose
-                  // For liability: delta < 0 (reduced debt) is green, delta > 0 (increased debt) is rose
-                  const isPositive = isLiability ? delta < 0 : delta > 0;
-                  const isNegative = isLiability ? delta > 0 : delta < 0;
-
-                  let deltaColor = 'text-slate-400';
-                  if (hasPriorSnapshot && delta !== 0) {
-                    if (isPositive) deltaColor = 'text-emerald-400';
-                    else if (isNegative) deltaColor = 'text-rose-400';
-                  }
+                  const deltaColor = amountColor(delta);
 
                   const deltaPct =
                     hasPriorSnapshot && priorVal !== 0
@@ -781,6 +810,7 @@ export default function MonthlyReview() {
                           <input
                             type="number"
                             step="any"
+                            aria-label={`New valuation for ${pos.name} (${pos.currency})`}
                             value={state.rawInput}
                             onChange={(e: ChangeEvent<HTMLInputElement>) =>
                               handleValueChange(pos.id, e.target.value)
@@ -807,40 +837,27 @@ export default function MonthlyReview() {
 
                       {/* Column 5: Period Delta */}
                       <td className="py-3 px-3 text-right">
-                        {hasPriorSnapshot ? (
-                          <div>
-                            <div
-                              className={`font-mono text-sm font-semibold ${deltaColor}`}
-                            >
-                              {delta > 0
-                                ? `+${formatCurrency(delta, pos.currency)}`
-                                : delta < 0
-                                ? `-${formatCurrency(Math.abs(delta), pos.currency)}`
-                                : formatCurrency(0, pos.currency)}
-                            </div>
-                            {priorVal !== 0 && (
-                              <div
-                                className={`font-mono text-[10px] ${deltaColor} opacity-85`}
-                              >
-                                {deltaPct >= 0 ? '+' : ''}
-                                {deltaPct.toFixed(1)}%
-                              </div>
-                            )}
+                        <div>
+                          <div className={`font-mono text-sm font-semibold ${deltaColor}`}>
+                            {formatPeriodDelta(delta, pos.currency)}
                           </div>
-                        ) : (
-                          <span className="text-xs font-mono text-slate-500">
-                            New Pos
-                          </span>
-                        )}
+                          {hasPriorSnapshot && priorVal !== 0 && (
+                            <div className={`font-mono text-[10px] ${deltaColor} opacity-85`}>
+                              {deltaPct > 0 ? '+' : ''}
+                              {deltaPct.toFixed(1)}%
+                            </div>
+                          )}
+                          {!hasPriorSnapshot && <span className="text-[10px] text-slate-500">New position</span>}
+                        </div>
                       </td>
 
                       {/* Column 6: Converted Equivalent */}
                       <td className="py-3 px-3 text-right">
                         <div>
                           <div className="font-mono text-sm font-medium text-slate-200">
-                            {formatCurrency(convertedEquiv, defaultCurrency)}
+                            {isNative ? formatCurrency(currentVal, pos.currency) : formatCurrency(convertedEquiv, defaultCurrency)}
                           </div>
-                          {pos.currency !== defaultCurrency && (
+                          {!isNative && pos.currency !== defaultCurrency && (
                             <div className="font-mono text-[10px] text-slate-500">
                               @ {fxRate.toFixed(4)}
                             </div>
@@ -906,43 +923,6 @@ export default function MonthlyReview() {
                 })
               )}
             </tbody>
-            {reviewRows.length > 0 && (
-              <tfoot className="bg-slate-900/90 border-t border-slate-800 text-xs font-medium text-slate-300">
-                <tr>
-                  <td
-                    colSpan={3}
-                    className="px-4 py-3 text-right text-slate-400 uppercase tracking-wider font-semibold"
-                  >
-                    Period Portfolio Total ({currencyMode === 'native' ? 'Native' : defaultCurrency}):
-                  </td>
-                  <td className="px-3 py-3 text-right font-mono text-xs text-slate-400">
-                    {/* Spacer */}
-                  </td>
-                  <td className="px-3 py-3 text-right font-mono text-sm font-semibold">
-                    <span
-                      className={
-                        portfolioSummary.totalPeriodDeltaConverted >= 0
-                          ? 'text-emerald-400'
-                          : 'text-rose-400'
-                      }
-                    >
-                      {portfolioSummary.totalPeriodDeltaConverted >= 0 ? '+' : ''}
-                      {formatCurrency(portfolioSummary.totalPeriodDeltaConverted, defaultCurrency)}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3 text-right font-mono text-sm font-bold text-slate-100">
-                    {formatCurrency(portfolioSummary.netWorthConverted, defaultCurrency)}
-                  </td>
-                  <td
-                    colSpan={3}
-                    className="px-4 py-3 text-xs text-slate-500"
-                  >
-                    Assets: {formatCurrency(portfolioSummary.totalAssetsConverted, defaultCurrency)} • Liab:{' '}
-                    {formatCurrency(portfolioSummary.totalLiabilitiesConverted, defaultCurrency)}
-                  </td>
-                </tr>
-              </tfoot>
-            )}
           </table>
         </div>
       </div>
