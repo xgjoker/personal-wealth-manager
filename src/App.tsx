@@ -38,7 +38,7 @@ export default function App() {
                     Local SQLite
                   </span>
                   <span className="hidden sm:inline">•</span>
-                  <span className="hidden sm:inline">Offline PWA</span>
+                  <span className="hidden sm:inline">Local server</span>
                 </div>
               </div>
             </div>

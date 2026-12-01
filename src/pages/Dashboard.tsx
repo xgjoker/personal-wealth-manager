@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { DashboardSummary, CurrencyCode } from '../types';
-import { api } from '../api/mockApi';
+import { api } from '../api/client';
 import { useAppContext } from '../context/AppContext';
 import { formatCurrency, getMonthLabel } from '../utils/currency';
 import {
@@ -187,7 +187,8 @@ export default function Dashboard() {
     );
   }
 
-  const isNative = currencyMode === 'native';
+  const hasConvertedTotals = summary.missingFxCurrencies.length === 0;
+  const isNative = currencyMode === 'native' || !hasConvertedTotals;
   const targetCur = summary.targetCurrency;
 
   const assetPositionsCount = summary.assetClassBreakdown
@@ -200,6 +201,18 @@ export default function Dashboard() {
 
   return (
     <div className={`space-y-6 transition-opacity duration-200 ${loading ? 'opacity-80' : 'opacity-100'}`}>
+      {summary.positionsTotal === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm">
+          <p className="text-slate-300">No positions for this month. Add an institution, account, and position to get started.</p>
+          <button type="button" onClick={() => navigate('/positions')} className="font-medium text-emerald-400">Open Positions</button>
+        </div>
+      )}
+      {currencyMode === 'default' && !hasConvertedTotals && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-950/30 p-4 text-sm text-amber-300">
+          <p>Showing native balances. Add exchange rates for {summary.missingFxCurrencies.join(', ')} to see totals in {targetCur}.</p>
+          <button type="button" onClick={() => navigate('/exchange-rates')} className="font-medium text-amber-200">Open Exchange Rates</button>
+        </div>
+      )}
       {/* ── Top 4-Col Grid ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 
@@ -282,7 +295,7 @@ export default function Dashboard() {
           </div>
 
           {/* Mini stacked bar for allocation */}
-          <div className="mt-4">
+          {hasConvertedTotals && assetPositionsCount > 0 && <div className="mt-4">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
               <span className="text-[11px] uppercase font-medium text-slate-500">Allocation</span>
               <span className="text-[11px] text-slate-400 font-mono">100%</span>
@@ -311,7 +324,7 @@ export default function Dashboard() {
                   </div>
                 ))}
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* 3. Total Liabilities Card */}
@@ -342,7 +355,7 @@ export default function Dashboard() {
             )}
           </div>
 
-          <div className="mt-4">
+          {hasConvertedTotals && summary.positionsTotal > 0 && <div className="mt-4">
             <div className="flex items-center justify-between text-xs mb-1.5">
               <span className="text-[11px] uppercase font-medium text-slate-500">Debt-to-Asset Ratio</span>
               <span className="font-mono font-semibold text-rose-400">{summary.debtToAssetRatio.toFixed(1)}%</span>
@@ -359,7 +372,7 @@ export default function Dashboard() {
                 {summary.debtToAssetRatio > 50 ? 'High (>50%)' : 'Moderate (<50%)'}
               </span>
             </div>
-          </div>
+          </div>}
         </div>
       </div>
 
@@ -460,7 +473,7 @@ export default function Dashboard() {
 
                         {/* Weight % */}
                         <td className="py-3.5 px-4 text-right whitespace-nowrap font-mono text-sm text-slate-400">
-                          {row.weight > 0 ? `${row.weight.toFixed(1)}%` : '—'}
+                          {hasConvertedTotals && row.weight > 0 ? `${row.weight.toFixed(1)}%` : '—'}
                         </td>
                       </tr>
                     );

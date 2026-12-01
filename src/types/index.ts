@@ -112,6 +112,7 @@ export interface MonthlyReviewRow {
 export interface DashboardSummary {
   month: string;
   targetCurrency: CurrencyCode;
+  missingFxCurrencies: CurrencyCode[];
   netWorthConverted: number;
   totalAssetsConverted: number;
   totalLiabilitiesConverted: number;

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import type { DbStatus, AuditLog, AuditAction } from '../types';
-import { api } from '../api/mockApi';
+import { api } from '../api/client';
 import { useAppContext } from '../context/AppContext';
 import { getMonthLabel } from '../utils/currency';
 import Modal from '../components/Modal';
@@ -166,7 +166,7 @@ function getEntityIcon(type: string) {
 }
 
 export default function BackupAudit() {
-  const { availableMonths } = useAppContext();
+  const { availableMonths, refreshCalendar } = useAppContext();
 
   const [dbStatus, setDbStatus] = useState<DbStatus | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
@@ -178,6 +178,7 @@ export default function BackupAudit() {
   // Restore Modal & File State
   const [isRestoreModalOpen, setIsRestoreModalOpen] = useState<boolean>(false);
   const [restorePreview, setRestorePreview] = useState<RestorePreview | null>(null);
+  const [restorePayload, setRestorePayload] = useState<unknown>(null);
   const [isRestoring, setIsRestoring] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -287,6 +288,10 @@ export default function BackupAudit() {
         if (typeof parsed !== 'object' || parsed === null) {
           throw new Error('File does not contain a valid JSON object.');
         }
+        const tables = ['institutions', 'accounts', 'positions', 'positionSnapshots', 'exchangeRates', 'portfolioSnapshots', 'auditLogs'];
+        if (tables.some(table => !Array.isArray(parsed[table]))) {
+          throw new Error('The backup is missing one or more required tables.');
+        }
 
         const counts = {
           institutions: Array.isArray(parsed.institutions) ? parsed.institutions.length : 0,
@@ -302,6 +307,7 @@ export default function BackupAudit() {
           isValid: true,
           counts,
         });
+        setRestorePayload(parsed);
         setIsRestoreModalOpen(true);
       } catch (err) {
         setRestorePreview({
@@ -329,15 +335,16 @@ export default function BackupAudit() {
 
   // Confirm Restore
   const handleConfirmRestore = async () => {
+    if (!restorePreview?.isValid || !restorePayload) return;
     setIsRestoring(true);
     try {
-      // Simulate restore processing delay
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      await api.restoreBackup(restorePayload);
 
       setIsRestoreModalOpen(false);
+      setRestorePayload(null);
       setToast({
         type: 'success',
-        message: `Database successfully restored from "${restorePreview?.fileName}". All tables and local indexes verified.`,
+        message: `Database restored from "${restorePreview.fileName}".`,
       });
 
       if (fileInputRef.current) {
@@ -345,6 +352,7 @@ export default function BackupAudit() {
       }
 
       await loadData(true);
+      await refreshCalendar();
     } catch (err) {
       setToast({
         type: 'error',
@@ -357,6 +365,7 @@ export default function BackupAudit() {
 
   const handleCloseModal = () => {
     setIsRestoreModalOpen(false);
+    setRestorePayload(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -444,7 +453,7 @@ export default function BackupAudit() {
             </div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Active • Read/Write
+              {dbStatus ? 'Active • Read/Write' : 'Unavailable'}
             </span>
           </div>
 
@@ -461,7 +470,7 @@ export default function BackupAudit() {
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="font-mono text-xs text-slate-200 bg-slate-900 px-2.5 py-1.5 rounded border border-slate-800 break-all select-all">
-                {dbStatus?.filePath || './data/personal-wealth-manager.db'}
+                {dbStatus?.filePath ?? 'Database unavailable'}
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-xs text-slate-400">Size:</span>
@@ -593,7 +602,7 @@ export default function BackupAudit() {
             <Shield className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
             <div className="leading-relaxed">
               <span className="font-semibold text-slate-200">Your data never leaves this device. </span>
-              All financial snapshots, accounts, and backups are stored locally in your browser environment without external tracking or cloud sync.
+              Accounts and snapshots are stored in the local SQLite file. Downloaded backups are saved by your browser.
             </div>
           </div>
         </section>

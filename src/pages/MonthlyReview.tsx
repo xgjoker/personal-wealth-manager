@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo, useCallback, type ChangeEvent } from 'react';
-import type { MonthlyReviewRow, CurrencyCode } from '../types';
-import { api } from '../api/mockApi';
+import { useState, useEffect, useMemo, useCallback, useRef, type ChangeEvent } from 'react';
+import type { MonthlyReviewRow, CurrencyCode, PositionSnapshot } from '../types';
+import { api } from '../api/client';
 import { useAppContext } from '../context/AppContext';
 import {
   formatCurrency,
@@ -47,14 +47,8 @@ export default function MonthlyReview() {
 
   const [reviewRows, setReviewRows] = useState<MonthlyReviewRow[]>([]);
   const [rowStates, setRowStates] = useState<Record<string, RowState>>({});
-  const [fxRates, setFxRates] = useState<Record<CurrencyCode, number>>({
-    CAD: 1,
-    USD: 1.37,
-    EUR: 1.48,
-    GBP: 1.75,
-    CNY: 0.19,
-    HKD: 0.176,
-  });
+  const [fxRates, setFxRates] = useState<Partial<Record<CurrencyCode, number | null>>>({});
+  const requestVersion = useRef(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -63,15 +57,12 @@ export default function MonthlyReview() {
   const isNative = currencyMode === 'native';
 
   const fetchData = useCallback(async () => {
+    const version = ++requestVersion.current;
     setIsLoading(true);
     try {
-      const [data, fxMap] = await Promise.all([
-        api.getMonthlyReviewData(selectedMonth),
-        api.getFxRatesForMonth(selectedMonth, defaultCurrency),
-      ]);
-
+      const data = await api.getMonthlyReviewData(selectedMonth);
+      if (version !== requestVersion.current) return;
       setReviewRows(data);
-      setFxRates(fxMap);
 
       const initialStates: Record<string, RowState> = {};
       data.forEach((row: MonthlyReviewRow) => {
@@ -88,16 +79,29 @@ export default function MonthlyReview() {
       });
       setRowStates(initialStates);
     } catch (err) {
+      if (version !== requestVersion.current) return;
       console.error('Failed to load monthly review data:', err);
       setToastMessage('Failed to load review data. Please try again.');
     } finally {
-      setIsLoading(false);
+      if (version === requestVersion.current) setIsLoading(false);
     }
-  }, [selectedMonth, defaultCurrency]);
+  }, [selectedMonth]);
 
   useEffect(() => {
-    fetchData();
+    setReviewRows([]);
+    setRowStates({});
+    void fetchData();
+    return () => { requestVersion.current++; };
   }, [fetchData]);
+
+  useEffect(() => {
+    let active = true;
+    setFxRates({});
+    api.getFxRatesForMonth(selectedMonth, defaultCurrency)
+      .then(rates => { if (active) setFxRates(rates); })
+      .catch(() => { if (active) setToastMessage('Could not load exchange rates.'); });
+    return () => { active = false; };
+  }, [selectedMonth, defaultCurrency]);
 
   useEffect(() => {
     if (toastMessage) {
@@ -171,70 +175,45 @@ export default function MonthlyReview() {
     setToastMessage('Discarded unsaved modifications.');
   };
 
-  const handleSaveAll = async () => {
-    const dirtyEntries: [string, RowState][] = (
-      Object.entries(rowStates) as [string, RowState][]
-    ).filter(([_, s]) => s.dirty);
-
-    const pendingWithoutSnapshot: [string, RowState][] = reviewRows
-      .filter((r: MonthlyReviewRow) => !r.currentSnapshot)
-      .map((r: MonthlyReviewRow) => [r.position.id, rowStates[r.position.id]] as [string, RowState]);
-
-    const targetsToSave = dirtyEntries.length > 0 ? dirtyEntries : pendingWithoutSnapshot;
-
-    if (targetsToSave.length === 0 && reviewRows.length > 0) {
-      setIsSaving(true);
-      try {
-        await api.commitPortfolioSnapshot(selectedMonth);
-        setToastMessage(`Portfolio close committed for ${getMonthLabel(selectedMonth)}.`);
-      } catch (err) {
-        console.error('Failed to commit portfolio snapshot:', err);
-        setToastMessage('Error committing portfolio snapshot.');
-      } finally {
-        setIsSaving(false);
-      }
+  const saveValuations = async (positionIds: string[], close = false) => {
+    const valuations = positionIds.map(positionId => ({
+      positionId, nativeValue: rowStates[positionId].value, notes: rowStates[positionId].notes,
+    }));
+    if (positionIds.some(id => rowStates[id].rawInput.trim() === '')) {
+      setToastMessage('Enter a valuation before saving.');
       return;
     }
-
+    const version = requestVersion.current;
     setIsSaving(true);
     try {
-      for (const [posId, state] of targetsToSave) {
-        if (!state) continue;
-        await api.savePositionSnapshot(posId, selectedMonth, state.value, state.notes);
-      }
-      await api.commitPortfolioSnapshot(selectedMonth);
-      await fetchData();
-      setToastMessage(
-        `Successfully saved ${targetsToSave.length} snapshot${
-          targetsToSave.length === 1 ? '' : 's'
-        } and closed ${getMonthLabel(selectedMonth)}.`
-      );
-    } catch (err) {
-      console.error('Failed to save snapshots:', err);
-      setToastMessage('Error saving snapshots. Please try again.');
+      const { snapshots } = await api.saveReview(selectedMonth, valuations, close);
+      if (version !== requestVersion.current) return;
+      const updated = new Map<string, PositionSnapshot>(snapshots.map(snapshot => [snapshot.positionId, snapshot]));
+      setReviewRows(rows => rows.map(row => {
+        const snapshot = updated.get(row.position.id);
+        return snapshot ? { ...row, currentSnapshot: snapshot } : row;
+      }));
+      setRowStates(states => {
+        const next = { ...states };
+        for (const snapshot of snapshots) {
+          next[snapshot.positionId] = {
+            value: snapshot.nativeValue, notes: snapshot.notes, dirty: false, rawInput: String(snapshot.nativeValue),
+          };
+        }
+        return next;
+      });
+      setToastMessage(close
+        ? `Closed ${getMonthLabel(selectedMonth)}.`
+        : `Saved ${snapshots.length} valuation${snapshots.length === 1 ? '' : 's'}.`);
+    } catch (error) {
+      setToastMessage(error instanceof Error ? error.message : 'Could not save the monthly review.');
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleSaveSingle = async (posId: string) => {
-    const state = rowStates[posId];
-    if (!state) return;
-
-    setIsSaving(true);
-    try {
-      await api.savePositionSnapshot(posId, selectedMonth, state.value, state.notes);
-      await api.commitPortfolioSnapshot(selectedMonth);
-      await fetchData();
-      const posName = reviewRows.find((r: MonthlyReviewRow) => r.position.id === posId)?.position.name ?? 'Position';
-      setToastMessage(`Saved snapshot for "${posName}".`);
-    } catch (err) {
-      console.error('Failed to save position snapshot:', err);
-      setToastMessage('Error saving snapshot.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const handleSaveAll = () => saveValuations(Object.keys(rowStates).filter(id => rowStates[id].dirty));
+  const handleSaveSingle = (id: string) => saveValuations([id]);
 
   const dirtyCount = useMemo(() => {
     return (Object.values(rowStates) as RowState[]).filter((s) => s.dirty).length;
@@ -244,7 +223,9 @@ export default function MonthlyReview() {
     return reviewRows.filter((r: MonthlyReviewRow) => r.currentSnapshot !== null).length;
   }, [reviewRows]);
 
-  const pendingCount = reviewRows.length - updatedCount;
+  const activeCount = reviewRows.filter(row => row.currentSnapshot || row.priorSnapshot
+    || row.position.createdAt.slice(0, 7) <= selectedMonth).length;
+  const pendingCount = activeCount - updatedCount;
 
   const valuedRows = useMemo(() => reviewRows.map(row => {
     const value = rowStates[row.position.id]?.value ?? 0;
@@ -269,14 +250,16 @@ export default function MonthlyReview() {
       if (!matchesSearch) return false;
 
       const hasSnap = row.currentSnapshot !== null;
-      if (filterMode === 'pending') return !hasSnap;
+      if (filterMode === 'pending') {
+        return !hasSnap && (row.priorSnapshot !== null || row.position.createdAt.slice(0, 7) <= selectedMonth);
+      }
       if (filterMode === 'updated') return hasSnap;
       if (filterMode === 'liabilities') return row.position.isLiability;
       if (filterMode === 'assets') return !row.position.isLiability;
       if (filterMode === 'negative') return delta < 0;
       return true;
     });
-  }, [valuedRows, searchQuery, filterMode]);
+  }, [valuedRows, searchQuery, filterMode, selectedMonth]);
 
   const portfolioSummary = useMemo(() => {
     const pools = new Map<CurrencyCode, { assets: number; liabilities: number; delta: number }>();
@@ -295,11 +278,13 @@ export default function MonthlyReview() {
       const pool = pools.get(currency);
       return pool ? [{ currency, ...pool, netWorth: pool.assets + pool.liabilities }] : [];
     });
+    const missingRates = currencies.filter(pool => fxRates[pool.currency] == null
+      && (pool.assets !== 0 || pool.liabilities !== 0 || pool.delta !== 0)).map(pool => pool.currency);
     const converted = currencies.reduce((total, pool) => {
-      const fx = fxRates[pool.currency] ?? 1;
+      const fx = fxRates[pool.currency] ?? 0;
       return { netWorth: total.netWorth + pool.netWorth * fx, delta: total.delta + pool.delta * fx };
     }, { netWorth: 0, delta: 0 });
-    return { currencies, converted };
+    return { currencies, converted, missingRates };
   }, [valuedRows, fxRates]);
 
   const groupByCurrency = isNative || filterMode === 'negative' || filterMode === 'liabilities';
@@ -360,7 +345,7 @@ export default function MonthlyReview() {
             <p className="text-xs text-slate-400 max-w-3xl leading-relaxed">
               {isHistorical
                 ? 'You are editing valuations for a past accounting period. Updates will retroactively modify historical balances and trigger audit trail logs.'
-                : 'Reconcile end-of-month balances for all accounts and positions. Enter new valuations, record notes for auditable tracking, and save snapshots to lock in this month\'s net worth.'}
+                : 'Enter and save valuations for each position, then close the month to record the portfolio snapshot.'}
             </p>
           </div>
 
@@ -378,7 +363,7 @@ export default function MonthlyReview() {
             <button
               type="button"
               onClick={handleSaveAll}
-              disabled={isSaving}
+              disabled={isSaving || isLoading || dirtyCount === 0}
               className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-800 disabled:opacity-60 text-white font-medium text-sm transition-colors shadow-lg shadow-emerald-950/40 cursor-pointer disabled:cursor-not-allowed"
             >
               {isSaving ? (
@@ -394,6 +379,14 @@ export default function MonthlyReview() {
                   </span>
                 </>
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => saveValuations([], true)}
+              disabled={isSaving || isLoading || dirtyCount > 0 || pendingCount > 0 || activeCount === 0}
+              className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+            >
+              Close Month
             </button>
           </div>
         </div>
@@ -421,13 +414,14 @@ export default function MonthlyReview() {
             <BarChart3 className="w-4 h-4 text-slate-500" />
           </div>
           <div className="text-xl font-bold font-mono text-slate-100 flex items-center gap-2">
-            <span>{updatedCount} / {reviewRows.length}</span>
+            <span>{updatedCount} / {activeCount}</span>
             <span className="text-xs font-normal text-emerald-400">
-              ({reviewRows.length > 0 ? Math.round((updatedCount / reviewRows.length) * 100) : 0}%)
+              ({activeCount > 0 ? Math.round((updatedCount / activeCount) * 100) : 0}%)
             </span>
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">
-            {pendingCount === 0 ? 'All positions reconciled' : `${pendingCount} pending updates`}
+            {activeCount === 0 ? 'No active positions this month'
+              : pendingCount === 0 ? 'All active positions reconciled' : `${pendingCount} pending updates`}
           </div>
         </div>
 
@@ -440,7 +434,7 @@ export default function MonthlyReview() {
             <h2 className="text-sm font-semibold text-slate-100">Estimated Net Worth</h2>
             <DollarSign className="h-4 w-4 text-emerald-400" />
           </div>
-          {!isNative && (
+          {!isNative && portfolioSummary.missingRates.length === 0 && (
             <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
               <span className={`font-mono text-2xl font-bold ${portfolioSummary.converted.netWorth < 0 ? 'text-rose-400' : 'text-slate-100'}`}>
                 {formatCurrency(portfolioSummary.converted.netWorth, defaultCurrency)}
@@ -485,7 +479,7 @@ export default function MonthlyReview() {
             <h2 className="text-sm font-semibold text-slate-100">Period Net Delta</h2>
             <TrendingUp className="h-4 w-4 text-slate-500" />
           </div>
-          {!isNative && (
+          {!isNative && portfolioSummary.missingRates.length === 0 && (
             <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
               <span className={`font-mono text-2xl font-bold ${amountColor(portfolioSummary.converted.delta)}`}>
                 {formatPeriodDelta(portfolioSummary.converted.delta, defaultCurrency)}
@@ -508,6 +502,11 @@ export default function MonthlyReview() {
           )}
         </div>
       </section>
+      {!isNative && portfolioSummary.missingRates.length > 0 && (
+        <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-950/30 px-4 py-2 text-sm text-amber-300">
+          Consolidated values are unavailable for {portfolioSummary.missingRates.join(', ')} in {defaultCurrency}. Add the missing exchange rates to see the totals.
+        </p>
+      )}
 
       {/* ── Toolbar: Search, Filters & Quick Actions ── */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
@@ -727,8 +726,8 @@ export default function MonthlyReview() {
                       ? (delta / Math.abs(priorVal)) * 100
                       : 0;
 
-                  const fxRate = fxRates[pos.currency] ?? 1;
-                  const convertedEquiv = Math.round(currentVal * fxRate * 100) / 100;
+                  const fxRate = fxRates[pos.currency];
+                  const convertedEquiv = fxRate == null && currentVal !== 0 ? null : currentVal * (fxRate ?? 0);
 
                   const rowBg = isLiability
                     ? 'bg-rose-950/20 hover:bg-rose-950/30 border-b border-rose-900/30'
@@ -794,7 +793,7 @@ export default function MonthlyReview() {
                               {formatCurrency(priorVal, pos.currency)}
                             </div>
                             <div className="text-[10px] font-mono text-slate-500">
-                              {getMonthLabel(getPreviousMonth(selectedMonth))}
+                              {getMonthLabel(row.priorSnapshot!.snapshotMonth)}
                             </div>
                           </div>
                         ) : (
@@ -810,6 +809,7 @@ export default function MonthlyReview() {
                           <input
                             type="number"
                             step="any"
+                            disabled={isSaving}
                             aria-label={`New valuation for ${pos.name} (${pos.currency})`}
                             value={state.rawInput}
                             onChange={(e: ChangeEvent<HTMLInputElement>) =>
@@ -855,9 +855,10 @@ export default function MonthlyReview() {
                       <td className="py-3 px-3 text-right">
                         <div>
                           <div className="font-mono text-sm font-medium text-slate-200">
-                            {isNative ? formatCurrency(currentVal, pos.currency) : formatCurrency(convertedEquiv, defaultCurrency)}
+                            {isNative ? formatCurrency(currentVal, pos.currency)
+                              : convertedEquiv === null ? 'Rate missing' : formatCurrency(convertedEquiv, defaultCurrency)}
                           </div>
-                          {!isNative && pos.currency !== defaultCurrency && (
+                          {!isNative && pos.currency !== defaultCurrency && fxRate != null && (
                             <div className="font-mono text-[10px] text-slate-500">
                               @ {fxRate.toFixed(4)}
                             </div>
@@ -869,6 +870,7 @@ export default function MonthlyReview() {
                       <td className="py-3 px-3">
                         <input
                           type="text"
+                          disabled={isSaving}
                           value={state.notes}
                           onChange={(e: ChangeEvent<HTMLInputElement>) =>
                             handleNotesChange(pos.id, e.target.value)

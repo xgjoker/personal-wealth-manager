@@ -7,7 +7,7 @@ import type {
   CurrencyCode,
   AssetClass,
 } from '../types';
-import { api } from '../api/mockApi';
+import { api } from '../api/client';
 import { useAppContext } from '../context/AppContext';
 import { formatCurrency, getMonthLabel } from '../utils/currency';
 import Modal from '../components/Modal';
@@ -895,7 +895,7 @@ export default function Positions() {
               required
               value={instName}
               onChange={e => setInstName(e.target.value)}
-              placeholder="e.g. Demo Bank or Demo Brokerage"
+              placeholder="Bank or brokerage name"
               className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-emerald-500 focus:outline-none w-full"
             />
           </div>
@@ -1032,7 +1032,7 @@ export default function Positions() {
                 type="text"
                 value={acctNumber}
                 onChange={e => setAcctNumber(e.target.value)}
-                placeholder="e.g. DEMO-A1"
+                placeholder="Optional account reference"
                 className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-200 focus:border-emerald-500 focus:outline-none w-full"
               />
             </div>
@@ -1218,7 +1218,7 @@ export default function Positions() {
                 type="text"
                 value={acctNumber}
                 onChange={e => setAcctNumber(e.target.value)}
-                placeholder="e.g. DEMO-A1"
+                placeholder="Optional account reference"
                 className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-200 focus:border-emerald-500 focus:outline-none w-full"
               />
             </div>
