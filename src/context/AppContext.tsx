@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import type { CurrencyCode, CurrencyMode } from '../types';
-import { api } from '../api/mockApi';
+import { api } from '../api/client';
+import { getCurrentMonth } from '../utils/currency';
 
 interface AppState {
   selectedMonth: string;
@@ -14,23 +15,30 @@ interface AppState {
   setDefaultCurrency: (currency: CurrencyCode) => void;
   navigateMonth: (direction: -1 | 1) => void;
   resetToCurrentMonth: () => void;
+  refreshCalendar: (selectCurrent?: boolean) => Promise<void>;
 }
 
 const AppContext = createContext<AppState | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [currentMonth, setCurrentMonth] = useState('2026-11');
-  const [selectedMonth, setSelectedMonth] = useState('2026-11');
+  const [currentMonth, setCurrentMonth] = useState(getCurrentMonth);
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth);
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
   const [currencyMode, setCurrencyMode] = useState<CurrencyMode>('default');
   const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode>('CAD');
 
-  useEffect(() => {
-    api.getCurrentMonth().then(setCurrentMonth);
-    api.getAvailableMonths().then(setAvailableMonths);
+  const refreshCalendar = useCallback(async (selectCurrent = false) => {
+    const { current, available } = await api.getCalendar();
+    setCurrentMonth(current);
+    setAvailableMonths(available);
+    setSelectedMonth(month => selectCurrent || !available.includes(month) ? current : month);
   }, []);
 
-  const isHistorical = selectedMonth !== currentMonth;
+  useEffect(() => {
+    refreshCalendar(true).catch(error => console.error('Could not load the portfolio calendar:', error));
+  }, [refreshCalendar]);
+
+  const isHistorical = selectedMonth < currentMonth;
 
   const navigateMonth = useCallback((direction: -1 | 1) => {
     const idx = availableMonths.indexOf(selectedMonth);
@@ -57,6 +65,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setDefaultCurrency,
       navigateMonth,
       resetToCurrentMonth,
+      refreshCalendar,
     }}>
       {children}
     </AppContext.Provider>

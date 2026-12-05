@@ -1,0 +1,1405 @@
+{
+  "version": 1,
+  "fixture": "Synthetic test data generated for the demo",
+  "institutions": [
+    {
+      "id": "1",
+      "name": "Demo Bank",
+      "type": "Bank",
+      "notes": "Primary banking & mortgage",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "2",
+      "name": "Demo Brokerage",
+      "type": "Brokerage",
+      "notes": "Self-directed investing",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "3",
+      "name": "Demo Online Bank",
+      "type": "Bank",
+      "notes": "Online savings & GIC",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "4",
+      "name": "Demo Property Holdings",
+      "type": "Private",
+      "notes": "Real estate & physical assets",
+      "createdAt": "2026-06-01T00:00:00Z"
+    }
+  ],
+  "accounts": [
+    {
+      "id": "a1",
+      "institutionId": "1",
+      "name": "Chequing",
+      "accountType": "Chequing",
+      "owner": "Joint",
+      "accountNumber": "DEMO-A1",
+      "currency": "CAD",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "a2",
+      "institutionId": "1",
+      "name": "Savings",
+      "accountType": "Savings",
+      "owner": "Joint",
+      "accountNumber": "DEMO-A2",
+      "currency": "CAD",
+      "notes": "Emergency fund",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "a3",
+      "institutionId": "1",
+      "name": "Residential Mortgage",
+      "accountType": "Mortgage",
+      "owner": "Joint",
+      "accountNumber": "DEMO-A3",
+      "currency": "CAD",
+      "notes": "Fixed 5-yr term",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "a4",
+      "institutionId": "2",
+      "name": "TFSA Portfolio",
+      "accountType": "TFSA",
+      "owner": "Self",
+      "accountNumber": "DEMO-A4",
+      "currency": "CAD",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "a5",
+      "institutionId": "2",
+      "name": "RRSP Portfolio",
+      "accountType": "RRSP",
+      "owner": "Self",
+      "accountNumber": "DEMO-A5",
+      "currency": "CAD",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "a6",
+      "institutionId": "2",
+      "name": "Non-Registered (USD)",
+      "accountType": "Non-Registered",
+      "owner": "Self",
+      "accountNumber": "DEMO-A6",
+      "currency": "USD",
+      "notes": "US equities",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "a7",
+      "institutionId": "3",
+      "name": "High-Interest Savings",
+      "accountType": "Savings",
+      "owner": "Spouse",
+      "accountNumber": "DEMO-A7",
+      "currency": "CAD",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "a8",
+      "institutionId": "3",
+      "name": "GIC Holdings",
+      "accountType": "GIC",
+      "owner": "Spouse",
+      "accountNumber": "DEMO-A8",
+      "currency": "CAD",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "a9",
+      "institutionId": "4",
+      "name": "Real Estate",
+      "accountType": "Property",
+      "owner": "Joint",
+      "accountNumber": "DEMO-A9",
+      "currency": "CAD",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "a10",
+      "institutionId": "2",
+      "name": "EUR Investment",
+      "accountType": "Non-Registered",
+      "owner": "Self",
+      "accountNumber": "DEMO-A10",
+      "currency": "EUR",
+      "notes": "European equities",
+      "createdAt": "2026-07-01T00:00:00Z"
+    }
+  ],
+  "positions": [
+    {
+      "id": "p1",
+      "accountId": "a1",
+      "name": "Chequing Balance",
+      "assetClass": "CASH",
+      "currency": "CAD",
+      "isLiability": false,
+      "lastValuationDate": "2026-11-20",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z",
+      "currentValue": 1500
+    },
+    {
+      "id": "p2",
+      "accountId": "a2",
+      "name": "Emergency Fund HISA",
+      "assetClass": "CASH",
+      "currency": "CAD",
+      "isLiability": false,
+      "lastValuationDate": "2026-11-20",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z",
+      "currentValue": 2500
+    },
+    {
+      "id": "p3",
+      "accountId": "a3",
+      "name": "Mortgage Principal",
+      "assetClass": "LIABILITY",
+      "currency": "CAD",
+      "isLiability": true,
+      "lastValuationDate": "2026-10-31",
+      "notes": "Sample fixed-rate loan",
+      "createdAt": "2026-06-01T00:00:00Z",
+      "currentValue": -100000
+    },
+    {
+      "id": "p4",
+      "accountId": "a4",
+      "name": "Demo Global Equity ETF",
+      "assetClass": "ETF",
+      "currency": "CAD",
+      "isLiability": false,
+      "lastValuationDate": "2026-11-20",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z",
+      "currentValue": 22500
+    },
+    {
+      "id": "p5",
+      "accountId": "a4",
+      "name": "Demo Canadian Equity ETF",
+      "assetClass": "ETF",
+      "currency": "CAD",
+      "isLiability": false,
+      "lastValuationDate": "2026-11-20",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z",
+      "currentValue": 27500
+    },
+    {
+      "id": "p6",
+      "accountId": "a5",
+      "name": "Demo US Index ETF",
+      "assetClass": "ETF",
+      "currency": "USD",
+      "isLiability": false,
+      "lastValuationDate": "2026-11-20",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z",
+      "currentValue": 32500
+    },
+    {
+      "id": "p7",
+      "accountId": "a6",
+      "name": "Demo Technology Stock",
+      "assetClass": "STOCK",
+      "currency": "USD",
+      "isLiability": false,
+      "lastValuationDate": "2026-11-15",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z",
+      "currentValue": 18750
+    },
+    {
+      "id": "p8",
+      "accountId": "a6",
+      "name": "USD Cash Reserve",
+      "assetClass": "CASH",
+      "currency": "USD",
+      "isLiability": false,
+      "lastValuationDate": "2026-11-20",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z",
+      "currentValue": 8500
+    },
+    {
+      "id": "p9",
+      "accountId": "a7",
+      "name": "Demo Savings Balance",
+      "assetClass": "CASH",
+      "currency": "CAD",
+      "isLiability": false,
+      "lastValuationDate": "2026-11-01",
+      "notes": "",
+      "createdAt": "2026-06-01T00:00:00Z",
+      "currentValue": 9500
+    },
+    {
+      "id": "p10",
+      "accountId": "a8",
+      "name": "Demo 18-Month GIC",
+      "assetClass": "GIC",
+      "currency": "CAD",
+      "isLiability": false,
+      "lastValuationDate": "2026-11-01",
+      "notes": "Matures Mar 2028",
+      "createdAt": "2026-06-01T00:00:00Z",
+      "currentValue": 10000
+    },
+    {
+      "id": "p11",
+      "accountId": "a9",
+      "name": "Primary Residence",
+      "assetClass": "PROPERTY",
+      "currency": "CAD",
+      "isLiability": false,
+      "lastValuationDate": "2026-10-01",
+      "notes": "Assessed value",
+      "createdAt": "2026-06-01T00:00:00Z",
+      "currentValue": 575000
+    },
+    {
+      "id": "p12",
+      "accountId": "a10",
+      "name": "Euro Equity Fund",
+      "assetClass": "ETF",
+      "currency": "EUR",
+      "isLiability": false,
+      "lastValuationDate": "2026-11-15",
+      "notes": "",
+      "createdAt": "2026-07-01T00:00:00Z",
+      "currentValue": 62500
+    }
+  ],
+  "positionSnapshots": [
+    {
+      "id": "101",
+      "positionId": "p1",
+      "snapshotMonth": "2026-06",
+      "nativeValue": 1000,
+      "cadValue": 1000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-06-28T12:00:00Z"
+    },
+    {
+      "id": "102",
+      "positionId": "p2",
+      "snapshotMonth": "2026-06",
+      "nativeValue": 2000,
+      "cadValue": 2000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-06-28T12:00:00Z"
+    },
+    {
+      "id": "103",
+      "positionId": "p3",
+      "snapshotMonth": "2026-06",
+      "nativeValue": -120000,
+      "cadValue": -120000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-06-28T12:00:00Z"
+    },
+    {
+      "id": "104",
+      "positionId": "p4",
+      "snapshotMonth": "2026-06",
+      "nativeValue": 20000,
+      "cadValue": 20000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-06-28T12:00:00Z"
+    },
+    {
+      "id": "105",
+      "positionId": "p5",
+      "snapshotMonth": "2026-06",
+      "nativeValue": 25000,
+      "cadValue": 25000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-06-28T12:00:00Z"
+    },
+    {
+      "id": "106",
+      "positionId": "p6",
+      "snapshotMonth": "2026-06",
+      "nativeValue": 30000,
+      "cadValue": 39900,
+      "fxRateUsed": 1.33,
+      "notes": "",
+      "createdAt": "2026-06-28T12:00:00Z"
+    },
+    {
+      "id": "107",
+      "positionId": "p7",
+      "snapshotMonth": "2026-06",
+      "nativeValue": 17500,
+      "cadValue": 23275,
+      "fxRateUsed": 1.33,
+      "notes": "",
+      "createdAt": "2026-06-28T12:00:00Z"
+    },
+    {
+      "id": "108",
+      "positionId": "p8",
+      "snapshotMonth": "2026-06",
+      "nativeValue": 8000,
+      "cadValue": 10640,
+      "fxRateUsed": 1.33,
+      "notes": "",
+      "createdAt": "2026-06-28T12:00:00Z"
+    },
+    {
+      "id": "109",
+      "positionId": "p9",
+      "snapshotMonth": "2026-06",
+      "nativeValue": 9000,
+      "cadValue": 9000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-06-28T12:00:00Z"
+    },
+    {
+      "id": "110",
+      "positionId": "p10",
+      "snapshotMonth": "2026-06",
+      "nativeValue": 10000,
+      "cadValue": 10000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-06-28T12:00:00Z"
+    },
+    {
+      "id": "111",
+      "positionId": "p11",
+      "snapshotMonth": "2026-06",
+      "nativeValue": 550000,
+      "cadValue": 550000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-06-28T12:00:00Z"
+    },
+    {
+      "id": "117",
+      "positionId": "p1",
+      "snapshotMonth": "2026-07",
+      "nativeValue": 1100,
+      "cadValue": 1100,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "118",
+      "positionId": "p2",
+      "snapshotMonth": "2026-07",
+      "nativeValue": 2100,
+      "cadValue": 2100,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "119",
+      "positionId": "p3",
+      "snapshotMonth": "2026-07",
+      "nativeValue": -116000,
+      "cadValue": -116000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "120",
+      "positionId": "p4",
+      "snapshotMonth": "2026-07",
+      "nativeValue": 20500,
+      "cadValue": 20500,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "121",
+      "positionId": "p5",
+      "snapshotMonth": "2026-07",
+      "nativeValue": 25500,
+      "cadValue": 25500,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "122",
+      "positionId": "p6",
+      "snapshotMonth": "2026-07",
+      "nativeValue": 30500,
+      "cadValue": 40809,
+      "fxRateUsed": 1.338,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "123",
+      "positionId": "p7",
+      "snapshotMonth": "2026-07",
+      "nativeValue": 17750,
+      "cadValue": 23749.5,
+      "fxRateUsed": 1.338,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "124",
+      "positionId": "p8",
+      "snapshotMonth": "2026-07",
+      "nativeValue": 8100,
+      "cadValue": 10837.8,
+      "fxRateUsed": 1.338,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "125",
+      "positionId": "p9",
+      "snapshotMonth": "2026-07",
+      "nativeValue": 9100,
+      "cadValue": 9100,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "126",
+      "positionId": "p10",
+      "snapshotMonth": "2026-07",
+      "nativeValue": 10000,
+      "cadValue": 10000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "127",
+      "positionId": "p11",
+      "snapshotMonth": "2026-07",
+      "nativeValue": 555000,
+      "cadValue": 555000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "128",
+      "positionId": "p12",
+      "snapshotMonth": "2026-07",
+      "nativeValue": 60500,
+      "cadValue": 88027.5,
+      "fxRateUsed": 1.455,
+      "notes": "",
+      "createdAt": "2026-07-28T12:00:00Z"
+    },
+    {
+      "id": "134",
+      "positionId": "p1",
+      "snapshotMonth": "2026-08",
+      "nativeValue": 1200,
+      "cadValue": 1200,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "135",
+      "positionId": "p2",
+      "snapshotMonth": "2026-08",
+      "nativeValue": 2200,
+      "cadValue": 2200,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "136",
+      "positionId": "p3",
+      "snapshotMonth": "2026-08",
+      "nativeValue": -112000,
+      "cadValue": -112000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "137",
+      "positionId": "p4",
+      "snapshotMonth": "2026-08",
+      "nativeValue": 21000,
+      "cadValue": 21000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "138",
+      "positionId": "p5",
+      "snapshotMonth": "2026-08",
+      "nativeValue": 26000,
+      "cadValue": 26000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "139",
+      "positionId": "p6",
+      "snapshotMonth": "2026-08",
+      "nativeValue": 31000,
+      "cadValue": 41788,
+      "fxRateUsed": 1.348,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "140",
+      "positionId": "p7",
+      "snapshotMonth": "2026-08",
+      "nativeValue": 18000,
+      "cadValue": 24264,
+      "fxRateUsed": 1.348,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "141",
+      "positionId": "p8",
+      "snapshotMonth": "2026-08",
+      "nativeValue": 8200,
+      "cadValue": 11053.6,
+      "fxRateUsed": 1.348,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "142",
+      "positionId": "p9",
+      "snapshotMonth": "2026-08",
+      "nativeValue": 9200,
+      "cadValue": 9200,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "143",
+      "positionId": "p10",
+      "snapshotMonth": "2026-08",
+      "nativeValue": 10000,
+      "cadValue": 10000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "144",
+      "positionId": "p11",
+      "snapshotMonth": "2026-08",
+      "nativeValue": 560000,
+      "cadValue": 560000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "145",
+      "positionId": "p12",
+      "snapshotMonth": "2026-08",
+      "nativeValue": 61000,
+      "cadValue": 89182,
+      "fxRateUsed": 1.462,
+      "notes": "",
+      "createdAt": "2026-08-28T12:00:00Z"
+    },
+    {
+      "id": "151",
+      "positionId": "p1",
+      "snapshotMonth": "2026-09",
+      "nativeValue": 1300,
+      "cadValue": 1300,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "152",
+      "positionId": "p2",
+      "snapshotMonth": "2026-09",
+      "nativeValue": 2300,
+      "cadValue": 2300,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "153",
+      "positionId": "p3",
+      "snapshotMonth": "2026-09",
+      "nativeValue": -108000,
+      "cadValue": -108000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "154",
+      "positionId": "p4",
+      "snapshotMonth": "2026-09",
+      "nativeValue": 21500,
+      "cadValue": 21500,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "155",
+      "positionId": "p5",
+      "snapshotMonth": "2026-09",
+      "nativeValue": 26500,
+      "cadValue": 26500,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "156",
+      "positionId": "p6",
+      "snapshotMonth": "2026-09",
+      "nativeValue": 31500,
+      "cadValue": 42682.5,
+      "fxRateUsed": 1.355,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "157",
+      "positionId": "p7",
+      "snapshotMonth": "2026-09",
+      "nativeValue": 18250,
+      "cadValue": 24728.75,
+      "fxRateUsed": 1.355,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "158",
+      "positionId": "p8",
+      "snapshotMonth": "2026-09",
+      "nativeValue": 8300,
+      "cadValue": 11246.5,
+      "fxRateUsed": 1.355,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "159",
+      "positionId": "p9",
+      "snapshotMonth": "2026-09",
+      "nativeValue": 9300,
+      "cadValue": 9300,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "160",
+      "positionId": "p10",
+      "snapshotMonth": "2026-09",
+      "nativeValue": 10000,
+      "cadValue": 10000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "161",
+      "positionId": "p11",
+      "snapshotMonth": "2026-09",
+      "nativeValue": 565000,
+      "cadValue": 565000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "162",
+      "positionId": "p12",
+      "snapshotMonth": "2026-09",
+      "nativeValue": 61500,
+      "cadValue": 90405,
+      "fxRateUsed": 1.47,
+      "notes": "",
+      "createdAt": "2026-09-28T12:00:00Z"
+    },
+    {
+      "id": "168",
+      "positionId": "p1",
+      "snapshotMonth": "2026-10",
+      "nativeValue": 1400,
+      "cadValue": 1400,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "169",
+      "positionId": "p2",
+      "snapshotMonth": "2026-10",
+      "nativeValue": 2400,
+      "cadValue": 2400,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "170",
+      "positionId": "p3",
+      "snapshotMonth": "2026-10",
+      "nativeValue": -104000,
+      "cadValue": -104000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "171",
+      "positionId": "p4",
+      "snapshotMonth": "2026-10",
+      "nativeValue": 22000,
+      "cadValue": 22000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "172",
+      "positionId": "p5",
+      "snapshotMonth": "2026-10",
+      "nativeValue": 27000,
+      "cadValue": 27000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "173",
+      "positionId": "p6",
+      "snapshotMonth": "2026-10",
+      "nativeValue": 32000,
+      "cadValue": 43584,
+      "fxRateUsed": 1.362,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "174",
+      "positionId": "p7",
+      "snapshotMonth": "2026-10",
+      "nativeValue": 18500,
+      "cadValue": 25197,
+      "fxRateUsed": 1.362,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "175",
+      "positionId": "p8",
+      "snapshotMonth": "2026-10",
+      "nativeValue": 8400,
+      "cadValue": 11440.8,
+      "fxRateUsed": 1.362,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "176",
+      "positionId": "p9",
+      "snapshotMonth": "2026-10",
+      "nativeValue": 9400,
+      "cadValue": 9400,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "177",
+      "positionId": "p10",
+      "snapshotMonth": "2026-10",
+      "nativeValue": 10000,
+      "cadValue": 10000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "178",
+      "positionId": "p11",
+      "snapshotMonth": "2026-10",
+      "nativeValue": 570000,
+      "cadValue": 570000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "179",
+      "positionId": "p12",
+      "snapshotMonth": "2026-10",
+      "nativeValue": 62000,
+      "cadValue": 91512,
+      "fxRateUsed": 1.476,
+      "notes": "",
+      "createdAt": "2026-10-28T12:00:00Z"
+    },
+    {
+      "id": "185",
+      "positionId": "p1",
+      "snapshotMonth": "2026-11",
+      "nativeValue": 1500,
+      "cadValue": 1500,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    {
+      "id": "186",
+      "positionId": "p2",
+      "snapshotMonth": "2026-11",
+      "nativeValue": 2500,
+      "cadValue": 2500,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    {
+      "id": "187",
+      "positionId": "p3",
+      "snapshotMonth": "2026-11",
+      "nativeValue": -100000,
+      "cadValue": -100000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    {
+      "id": "188",
+      "positionId": "p4",
+      "snapshotMonth": "2026-11",
+      "nativeValue": 22500,
+      "cadValue": 22500,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    {
+      "id": "189",
+      "positionId": "p5",
+      "snapshotMonth": "2026-11",
+      "nativeValue": 27500,
+      "cadValue": 27500,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    {
+      "id": "190",
+      "positionId": "p6",
+      "snapshotMonth": "2026-11",
+      "nativeValue": 32500,
+      "cadValue": 44525,
+      "fxRateUsed": 1.37,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    {
+      "id": "191",
+      "positionId": "p7",
+      "snapshotMonth": "2026-11",
+      "nativeValue": 18750,
+      "cadValue": 25687.5,
+      "fxRateUsed": 1.37,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    {
+      "id": "192",
+      "positionId": "p8",
+      "snapshotMonth": "2026-11",
+      "nativeValue": 8500,
+      "cadValue": 11645,
+      "fxRateUsed": 1.37,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    {
+      "id": "193",
+      "positionId": "p9",
+      "snapshotMonth": "2026-11",
+      "nativeValue": 9500,
+      "cadValue": 9500,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    {
+      "id": "194",
+      "positionId": "p10",
+      "snapshotMonth": "2026-11",
+      "nativeValue": 10000,
+      "cadValue": 10000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    {
+      "id": "195",
+      "positionId": "p11",
+      "snapshotMonth": "2026-11",
+      "nativeValue": 575000,
+      "cadValue": 575000,
+      "fxRateUsed": 1,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    {
+      "id": "196",
+      "positionId": "p12",
+      "snapshotMonth": "2026-11",
+      "nativeValue": 62500,
+      "cadValue": 92625,
+      "fxRateUsed": 1.482,
+      "notes": "",
+      "createdAt": "2026-11-28T12:00:00Z"
+    }
+  ],
+  "exchangeRates": [
+    {
+      "id": "112",
+      "fromCurrency": "USD",
+      "toCurrency": "CAD",
+      "rate": 1.33,
+      "effectiveMonth": "2026-06",
+      "source": "CSV",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "113",
+      "fromCurrency": "EUR",
+      "toCurrency": "CAD",
+      "rate": 1.45,
+      "effectiveMonth": "2026-06",
+      "source": "CSV",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "114",
+      "fromCurrency": "GBP",
+      "toCurrency": "CAD",
+      "rate": 1.72,
+      "effectiveMonth": "2026-06",
+      "source": "CSV",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "115",
+      "fromCurrency": "CNY",
+      "toCurrency": "CAD",
+      "rate": 0.184,
+      "effectiveMonth": "2026-06",
+      "source": "CSV",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "116",
+      "fromCurrency": "HKD",
+      "toCurrency": "CAD",
+      "rate": 0.1705,
+      "effectiveMonth": "2026-06",
+      "source": "CSV",
+      "createdAt": "2026-06-01T00:00:00Z"
+    },
+    {
+      "id": "129",
+      "fromCurrency": "USD",
+      "toCurrency": "CAD",
+      "rate": 1.338,
+      "effectiveMonth": "2026-07",
+      "source": "CSV",
+      "createdAt": "2026-07-01T00:00:00Z"
+    },
+    {
+      "id": "130",
+      "fromCurrency": "EUR",
+      "toCurrency": "CAD",
+      "rate": 1.455,
+      "effectiveMonth": "2026-07",
+      "source": "CSV",
+      "createdAt": "2026-07-01T00:00:00Z"
+    },
+    {
+      "id": "131",
+      "fromCurrency": "GBP",
+      "toCurrency": "CAD",
+      "rate": 1.728,
+      "effectiveMonth": "2026-07",
+      "source": "CSV",
+      "createdAt": "2026-07-01T00:00:00Z"
+    },
+    {
+      "id": "132",
+      "fromCurrency": "CNY",
+      "toCurrency": "CAD",
+      "rate": 0.185,
+      "effectiveMonth": "2026-07",
+      "source": "CSV",
+      "createdAt": "2026-07-01T00:00:00Z"
+    },
+    {
+      "id": "133",
+      "fromCurrency": "HKD",
+      "toCurrency": "CAD",
+      "rate": 0.1715,
+      "effectiveMonth": "2026-07",
+      "source": "CSV",
+      "createdAt": "2026-07-01T00:00:00Z"
+    },
+    {
+      "id": "146",
+      "fromCurrency": "USD",
+      "toCurrency": "CAD",
+      "rate": 1.348,
+      "effectiveMonth": "2026-08",
+      "source": "CSV",
+      "createdAt": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "147",
+      "fromCurrency": "EUR",
+      "toCurrency": "CAD",
+      "rate": 1.462,
+      "effectiveMonth": "2026-08",
+      "source": "CSV",
+      "createdAt": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "148",
+      "fromCurrency": "GBP",
+      "toCurrency": "CAD",
+      "rate": 1.735,
+      "effectiveMonth": "2026-08",
+      "source": "CSV",
+      "createdAt": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "149",
+      "fromCurrency": "CNY",
+      "toCurrency": "CAD",
+      "rate": 0.1865,
+      "effectiveMonth": "2026-08",
+      "source": "CSV",
+      "createdAt": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "150",
+      "fromCurrency": "HKD",
+      "toCurrency": "CAD",
+      "rate": 0.1728,
+      "effectiveMonth": "2026-08",
+      "source": "CSV",
+      "createdAt": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "163",
+      "fromCurrency": "USD",
+      "toCurrency": "CAD",
+      "rate": 1.355,
+      "effectiveMonth": "2026-09",
+      "source": "MANUAL",
+      "createdAt": "2026-09-01T00:00:00Z"
+    },
+    {
+      "id": "164",
+      "fromCurrency": "EUR",
+      "toCurrency": "CAD",
+      "rate": 1.47,
+      "effectiveMonth": "2026-09",
+      "source": "MANUAL",
+      "createdAt": "2026-09-01T00:00:00Z"
+    },
+    {
+      "id": "165",
+      "fromCurrency": "GBP",
+      "toCurrency": "CAD",
+      "rate": 1.74,
+      "effectiveMonth": "2026-09",
+      "source": "MANUAL",
+      "createdAt": "2026-09-01T00:00:00Z"
+    },
+    {
+      "id": "166",
+      "fromCurrency": "CNY",
+      "toCurrency": "CAD",
+      "rate": 0.188,
+      "effectiveMonth": "2026-09",
+      "source": "MANUAL",
+      "createdAt": "2026-09-01T00:00:00Z"
+    },
+    {
+      "id": "167",
+      "fromCurrency": "HKD",
+      "toCurrency": "CAD",
+      "rate": 0.1738,
+      "effectiveMonth": "2026-09",
+      "source": "MANUAL",
+      "createdAt": "2026-09-01T00:00:00Z"
+    },
+    {
+      "id": "180",
+      "fromCurrency": "USD",
+      "toCurrency": "CAD",
+      "rate": 1.362,
+      "effectiveMonth": "2026-10",
+      "source": "MANUAL",
+      "createdAt": "2026-10-01T00:00:00Z"
+    },
+    {
+      "id": "181",
+      "fromCurrency": "EUR",
+      "toCurrency": "CAD",
+      "rate": 1.476,
+      "effectiveMonth": "2026-10",
+      "source": "MANUAL",
+      "createdAt": "2026-10-01T00:00:00Z"
+    },
+    {
+      "id": "182",
+      "fromCurrency": "GBP",
+      "toCurrency": "CAD",
+      "rate": 1.746,
+      "effectiveMonth": "2026-10",
+      "source": "MANUAL",
+      "createdAt": "2026-10-01T00:00:00Z"
+    },
+    {
+      "id": "183",
+      "fromCurrency": "CNY",
+      "toCurrency": "CAD",
+      "rate": 0.189,
+      "effectiveMonth": "2026-10",
+      "source": "MANUAL",
+      "createdAt": "2026-10-01T00:00:00Z"
+    },
+    {
+      "id": "184",
+      "fromCurrency": "HKD",
+      "toCurrency": "CAD",
+      "rate": 0.1748,
+      "effectiveMonth": "2026-10",
+      "source": "MANUAL",
+      "createdAt": "2026-10-01T00:00:00Z"
+    },
+    {
+      "id": "197",
+      "fromCurrency": "USD",
+      "toCurrency": "CAD",
+      "rate": 1.37,
+      "effectiveMonth": "2026-11",
+      "source": "MANUAL",
+      "createdAt": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "198",
+      "fromCurrency": "EUR",
+      "toCurrency": "CAD",
+      "rate": 1.482,
+      "effectiveMonth": "2026-11",
+      "source": "MANUAL",
+      "createdAt": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "199",
+      "fromCurrency": "GBP",
+      "toCurrency": "CAD",
+      "rate": 1.751,
+      "effectiveMonth": "2026-11",
+      "source": "MANUAL",
+      "createdAt": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "200",
+      "fromCurrency": "CNY",
+      "toCurrency": "CAD",
+      "rate": 0.19,
+      "effectiveMonth": "2026-11",
+      "source": "MANUAL",
+      "createdAt": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "201",
+      "fromCurrency": "HKD",
+      "toCurrency": "CAD",
+      "rate": 0.176,
+      "effectiveMonth": "2026-11",
+      "source": "MANUAL",
+      "createdAt": "2026-11-01T00:00:00Z"
+    }
+  ],
+  "portfolioSnapshots": [
+    {
+      "id": "202",
+      "snapshotMonth": "2026-06",
+      "totalCadAssets": 690815,
+      "totalCadLiabilities": -120000,
+      "netWorthCad": 570815,
+      "nativePoolSummary": {
+        "CAD": 497000,
+        "USD": 55500,
+        "EUR": 0,
+        "GBP": 0,
+        "CNY": 0,
+        "HKD": 0
+      },
+      "createdAt": "2026-06-30T23:59:00Z"
+    },
+    {
+      "id": "203",
+      "snapshotMonth": "2026-07",
+      "totalCadAssets": 786724,
+      "totalCadLiabilities": -116000,
+      "netWorthCad": 670724,
+      "nativePoolSummary": {
+        "CAD": 507300,
+        "USD": 56350,
+        "EUR": 60500,
+        "GBP": 0,
+        "CNY": 0,
+        "HKD": 0
+      },
+      "createdAt": "2026-07-30T23:59:00Z"
+    },
+    {
+      "id": "204",
+      "snapshotMonth": "2026-08",
+      "totalCadAssets": 795888,
+      "totalCadLiabilities": -112000,
+      "netWorthCad": 683888,
+      "nativePoolSummary": {
+        "CAD": 517600,
+        "USD": 57200,
+        "EUR": 61000,
+        "GBP": 0,
+        "CNY": 0,
+        "HKD": 0
+      },
+      "createdAt": "2026-08-30T23:59:00Z"
+    },
+    {
+      "id": "205",
+      "snapshotMonth": "2026-09",
+      "totalCadAssets": 804963,
+      "totalCadLiabilities": -108000,
+      "netWorthCad": 696963,
+      "nativePoolSummary": {
+        "CAD": 527900,
+        "USD": 58050,
+        "EUR": 61500,
+        "GBP": 0,
+        "CNY": 0,
+        "HKD": 0
+      },
+      "createdAt": "2026-09-30T23:59:00Z"
+    },
+    {
+      "id": "206",
+      "snapshotMonth": "2026-10",
+      "totalCadAssets": 813934,
+      "totalCadLiabilities": -104000,
+      "netWorthCad": 709934,
+      "nativePoolSummary": {
+        "CAD": 538200,
+        "USD": 58900,
+        "EUR": 62000,
+        "GBP": 0,
+        "CNY": 0,
+        "HKD": 0
+      },
+      "createdAt": "2026-10-30T23:59:00Z"
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": "207",
+      "entityType": "Position",
+      "entityId": "p1",
+      "action": "SNAPSHOT_CREATED",
+      "details": "Synthetic demo valuation recorded",
+      "month": "2026-11",
+      "createdAt": "2026-11-20T14:15:02Z"
+    },
+    {
+      "id": "208",
+      "entityType": "ExchangeRate",
+      "entityId": "",
+      "action": "FX_RATE_SET",
+      "details": "USD/CAD -> 1.3700 (Manual)",
+      "month": "2026-11",
+      "createdAt": "2026-11-01T09:00:15Z"
+    },
+    {
+      "id": "209",
+      "entityType": "Portfolio",
+      "entityId": "",
+      "action": "PORTFOLIO_SNAPSHOT_CREATED",
+      "details": "Synthetic demo portfolio closed",
+      "month": "2026-10",
+      "createdAt": "2026-10-31T23:59:00Z"
+    },
+    {
+      "id": "210",
+      "entityType": "Position",
+      "entityId": "p4",
+      "action": "SNAPSHOT_CREATED",
+      "details": "Synthetic demo valuation recorded",
+      "month": "2026-10",
+      "createdAt": "2026-10-28T16:30:00Z"
+    },
+    {
+      "id": "211",
+      "entityType": "Position",
+      "entityId": "p6",
+      "action": "SNAPSHOT_CREATED",
+      "details": "Synthetic demo valuation recorded",
+      "month": "2026-10",
+      "createdAt": "2026-10-28T16:35:00Z"
+    }
+  ]
+}

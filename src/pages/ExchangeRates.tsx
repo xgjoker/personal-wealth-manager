@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo, type FormEvent } from 'react';
+import { useState, useEffect, useMemo, type ChangeEvent, type FormEvent } from 'react';
 import type { ExchangeRate, CurrencyCode } from '../types';
-import { api } from '../api/mockApi';
+import { api } from '../api/client';
 import { useAppContext } from '../context/AppContext';
 import { getMonthLabel, getCurrentMonth } from '../utils/currency';
 import {
@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 
 export default function ExchangeRates() {
-  const { selectedMonth } = useAppContext();
+  const { selectedMonth, refreshCalendar } = useAppContext();
 
   // Exchange rates list state
   const [rates, setRates] = useState<ExchangeRate[]>([]);
@@ -23,7 +23,7 @@ export default function ExchangeRates() {
 
   // Manual entry form state
   const [fromCurrency, setFromCurrency] = useState<CurrencyCode>('USD');
-  const [rate, setRate] = useState<string>('1.3700');
+  const [rate, setRate] = useState<string>('');
   const [effectiveMonth, setEffectiveMonth] = useState<string>(selectedMonth || getCurrentMonth());
   const [isSubmittingManual, setIsSubmittingManual] = useState(false);
   const [manualSuccess, setManualSuccess] = useState<string | null>(null);
@@ -36,7 +36,6 @@ export default function ExchangeRates() {
     }
   }, [selectedMonth]);
 
-  // Fetch exchange rates from mock API
   const loadRates = async () => {
     try {
       setIsLoading(true);
@@ -72,11 +71,42 @@ export default function ExchangeRates() {
 
     try {
       setIsSubmittingManual(true);
-      await api.setExchangeRate(fromCurrency, parsedRate, effectiveMonth, 'MANUAL');
+      await api.setExchangeRate(fromCurrency, parsedRate, effectiveMonth);
       setManualSuccess(`Saved ${fromCurrency}/CAD (${parsedRate.toFixed(4)}) for ${effectiveMonth}.`);
       await loadRates();
+      await refreshCalendar();
     } catch (err) {
       setManualError(err instanceof Error ? err.message : 'Failed to save exchange rate.');
+    } finally {
+      setIsSubmittingManual(false);
+    }
+  };
+
+  const handleCsvUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setManualSuccess(null);
+    setManualError(null);
+    setIsSubmittingManual(true);
+    try {
+      const [header, ...lines] = (await file.text()).trim().split(/\r?\n/);
+      const clean = (value: string) => value.trim().replace(/^"([^"]*)"$/, '$1');
+      if (header.split(',').map(clean).join(',') !== 'fromCurrency,rate,effectiveMonth') {
+        throw new Error('Use CSV columns fromCurrency,rate,effectiveMonth.');
+      }
+      const rows = lines.filter(line => line.trim()).map((line, index) => {
+        const cells = line.split(',').map(clean);
+        if (cells.length !== 3 || !cells[1]) throw new Error(`Invalid CSV row ${index + 2}.`);
+        const [currency, value, month] = cells;
+        return { fromCurrency: currency as CurrencyCode, rate: Number(value), effectiveMonth: month };
+      });
+      const count = await api.importFxCsv(rows);
+      setManualSuccess(`Imported ${count} exchange rates.`);
+      await loadRates();
+      await refreshCalendar();
+    } catch (error) {
+      setManualError(error instanceof Error ? error.message : 'Could not import exchange rates.');
     } finally {
       setIsSubmittingManual(false);
     }
@@ -243,7 +273,6 @@ export default function ExchangeRates() {
                     min="0.0001"
                     value={rate}
                     onChange={(e) => setRate(e.target.value)}
-                    placeholder="1.3700"
                     required
                     className="w-full bg-transparent px-3 py-2 text-sm font-mono text-slate-100 focus:outline-none"
                   />
@@ -295,13 +324,18 @@ export default function ExchangeRates() {
 
           {/* Explanation Text Below Form */}
           <div className="pt-4 border-t border-slate-800/80">
+            <label className="mb-4 block text-xs text-slate-300">
+              <span className="block font-semibold">Import exchange rates from CSV</span>
+              <span className="mb-2 block font-mono text-slate-400">fromCurrency,rate,effectiveMonth</span>
+              <input type="file" accept=".csv,text/csv" disabled={isSubmittingManual} onChange={handleCsvUpload} className="max-w-full text-xs" />
+            </label>
             <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-3.5">
               <div className="flex items-start gap-2.5">
                 <FileText className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                 <div className="text-xs space-y-1">
                   <p className="font-semibold text-slate-300">How Rates Convert CAD</p>
                   <p className="text-slate-400 text-[11px] leading-relaxed">
-                    Personal Wealth Manager stores foreign positions in their native currency. When computing total net worth or closing a monthly portfolio snapshot, native values are converted to CAD using that month&apos;s exchange rate.
+                    Valuations are stored in their original currency. Conversions use the latest rate on or before the selected month.
                   </p>
                 </div>
               </div>
