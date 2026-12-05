@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
@@ -44,4 +45,18 @@ export function start({ database, port = Number(process.env.PWM_PORT ?? 4173), c
   return server;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) start();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const server = start();
+  if (process.platform === 'win32' && process.argv.includes('--open')) {
+    server.once('listening', () => {
+      const url = `http://127.0.0.1:${server.address().port}/accounts`;
+      const browser = spawn('cmd.exe', ['/d', '/c', 'start', '', url], {
+        detached: true, stdio: 'ignore', windowsHide: true,
+      });
+      const reportFailure = () => console.error(`Could not open the browser. Open ${url} manually.`);
+      browser.once('error', reportFailure);
+      browser.once('exit', code => { if (code !== 0) reportFailure(); });
+      browser.unref();
+    });
+  }
+}

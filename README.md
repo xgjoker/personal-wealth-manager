@@ -4,7 +4,9 @@ Personal Wealth Manager runs on your computer. Its web interface and API share a
 
 ## Start with an empty database
 
-Use Node.js 22.13 or later. From the project directory, run:
+Use Node.js 22.13 or later. On Windows, double-click **Start Personal Wealth Manager.cmd**. It builds the app if needed and opens **Accounts** when the server is ready. Keep the launcher window open while using the app.
+
+To start from a terminal, run:
 
 ```sh
 npm ci
