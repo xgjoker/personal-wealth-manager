@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type ChangeEvent } from 'react';
-import type { MonthlyReviewRow, CurrencyCode, PositionSnapshot } from '../types';
+import type { MonthlyReviewRow, CurrencyCode } from '../types';
 import { api } from '../api/client';
 import { useAppContext } from '../context/AppContext';
 import {
@@ -70,7 +70,7 @@ export default function MonthlyReview() {
           row.currentSnapshot?.nativeValue ??
           row.priorSnapshot?.nativeValue ??
           0;
-        initialStates[row.position.id] = {
+        initialStates[row.key] = {
           value: initialVal,
           notes: row.currentSnapshot?.notes ?? '',
           dirty: false,
@@ -144,8 +144,8 @@ export default function MonthlyReview() {
       reviewRows.forEach((row: MonthlyReviewRow) => {
         if (!row.currentSnapshot && row.priorSnapshot) {
           const priorVal = row.priorSnapshot.nativeValue;
-          next[row.position.id] = {
-            ...(next[row.position.id] ?? { notes: '' }),
+          next[row.key] = {
+            ...(next[row.key] ?? { notes: '' }),
             value: priorVal,
             rawInput: String(priorVal),
             dirty: true,
@@ -154,7 +154,7 @@ export default function MonthlyReview() {
       });
       return next;
     });
-    setToastMessage('Pre-filled all pending positions with prior valuations.');
+    setToastMessage('Pre-filled all pending balances with prior balances.');
   };
 
   const handleResetDirty = () => {
@@ -164,7 +164,7 @@ export default function MonthlyReview() {
         row.currentSnapshot?.nativeValue ??
         row.priorSnapshot?.nativeValue ??
         0;
-      resetStates[row.position.id] = {
+      resetStates[row.key] = {
         value: initialVal,
         notes: row.currentSnapshot?.notes ?? '',
         dirty: false,
@@ -175,28 +175,29 @@ export default function MonthlyReview() {
     setToastMessage('Discarded unsaved modifications.');
   };
 
-  const saveValuations = async (positionIds: string[], close = false) => {
-    const valuations = positionIds.map(positionId => ({
-      positionId, nativeValue: rowStates[positionId].value, notes: rowStates[positionId].notes,
-    }));
-    if (positionIds.some(id => rowStates[id].rawInput.trim() === '')) {
-      setToastMessage('Enter a valuation before saving.');
+  const saveValuations = async (keys: string[], close = false) => {
+    const selected = reviewRows.filter(row => keys.includes(row.key));
+    if (selected.some(row => rowStates[row.key].rawInput.trim() === '')) {
+      setToastMessage('Enter a balance before saving.');
       return;
     }
+    const valuations = selected.map(row => ({
+      accountId: row.account.id, currency: row.currency, nativeValue: rowStates[row.key].value, notes: rowStates[row.key].notes,
+    }));
     const version = requestVersion.current;
     setIsSaving(true);
     try {
       const { snapshots } = await api.saveReview(selectedMonth, valuations, close);
       if (version !== requestVersion.current) return;
-      const updated = new Map<string, PositionSnapshot>(snapshots.map(snapshot => [snapshot.positionId, snapshot]));
+      const updated = new Map(snapshots.map(snapshot => [`${snapshot.accountId}:${snapshot.currency}`, snapshot]));
       setReviewRows(rows => rows.map(row => {
-        const snapshot = updated.get(row.position.id);
+        const snapshot = updated.get(row.key);
         return snapshot ? { ...row, currentSnapshot: snapshot } : row;
       }));
       setRowStates(states => {
         const next = { ...states };
-        for (const snapshot of snapshots) {
-          next[snapshot.positionId] = {
+        for (const [key, snapshot] of updated) {
+          next[key] = {
             value: snapshot.nativeValue, notes: snapshot.notes, dirty: false, rawInput: String(snapshot.nativeValue),
           };
         }
@@ -223,12 +224,11 @@ export default function MonthlyReview() {
     return reviewRows.filter((r: MonthlyReviewRow) => r.currentSnapshot !== null).length;
   }, [reviewRows]);
 
-  const activeCount = reviewRows.filter(row => row.currentSnapshot || row.priorSnapshot
-    || row.position.createdAt.slice(0, 7) <= selectedMonth).length;
+  const activeCount = reviewRows.length;
   const pendingCount = activeCount - updatedCount;
 
   const valuedRows = useMemo(() => reviewRows.map(row => {
-    const value = rowStates[row.position.id]?.value ?? 0;
+    const value = rowStates[row.key]?.value ?? 0;
     return { row, value, delta: value - (row.priorSnapshot?.nativeValue ?? 0) };
   }), [reviewRows, rowStates]);
 
@@ -236,37 +236,34 @@ export default function MonthlyReview() {
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return valuedRows.filter(({ row, delta }) => {
+    return valuedRows.filter(({ row, value, delta }) => {
       const matchesSearch =
         !q ||
-        row.position.name.toLowerCase().includes(q) ||
-        row.accountName.toLowerCase().includes(q) ||
-        row.accountOwner.toLowerCase().includes(q) ||
-        row.accountNumber.toLowerCase().includes(q) ||
+        row.account.name.toLowerCase().includes(q) ||
+        row.account.owner.toLowerCase().includes(q) ||
+        row.account.accountNumber.toLowerCase().includes(q) ||
         row.institutionName.toLowerCase().includes(q) ||
-        row.position.assetClass.toLowerCase().includes(q) ||
-        row.position.currency.toLowerCase().includes(q);
+        row.account.accountType.toLowerCase().includes(q) ||
+        row.currency.toLowerCase().includes(q);
 
       if (!matchesSearch) return false;
 
       const hasSnap = row.currentSnapshot !== null;
-      if (filterMode === 'pending') {
-        return !hasSnap && (row.priorSnapshot !== null || row.position.createdAt.slice(0, 7) <= selectedMonth);
-      }
+      if (filterMode === 'pending') return !hasSnap;
       if (filterMode === 'updated') return hasSnap;
-      if (filterMode === 'liabilities') return row.position.isLiability;
-      if (filterMode === 'assets') return !row.position.isLiability;
+      if (filterMode === 'liabilities') return value < 0;
+      if (filterMode === 'assets') return value >= 0;
       if (filterMode === 'negative') return delta < 0;
       return true;
     });
-  }, [valuedRows, searchQuery, filterMode, selectedMonth]);
+  }, [valuedRows, searchQuery, filterMode]);
 
   const portfolioSummary = useMemo(() => {
     const pools = new Map<CurrencyCode, { assets: number; liabilities: number; delta: number }>();
     for (const { row, value, delta } of valuedRows) {
-      const currency = row.position.currency;
+      const currency = row.currency;
       const pool = pools.get(currency) ?? { assets: 0, liabilities: 0, delta: 0 };
-      if (row.position.isLiability) {
+      if (value < 0) {
         pool.liabilities += value;
       } else {
         pool.assets += value;
@@ -290,8 +287,8 @@ export default function MonthlyReview() {
   const groupByCurrency = isNative || filterMode === 'negative' || filterMode === 'liabilities';
   const tableRows = groupByCurrency
     ? CURRENCIES.flatMap(currency => {
-        const positions = filteredRows.filter(({ row }) => row.position.currency === currency);
-        return positions.length > 0 ? [{ currency, positions }, ...positions] : [];
+        const balances = filteredRows.filter(({ row }) => row.currency === currency);
+        return balances.length > 0 ? [{ currency, balances }, ...balances] : [];
       })
     : filteredRows;
 
@@ -345,7 +342,7 @@ export default function MonthlyReview() {
             <p className="text-xs text-slate-400 max-w-3xl leading-relaxed">
               {isHistorical
                 ? 'You are editing valuations for a past accounting period. Updates will retroactively modify historical balances and trigger audit trail logs.'
-                : 'Enter and save valuations for each position, then close the month to record the portfolio snapshot.'}
+                : 'Enter and save valuations for each account, then close the month to record the portfolio snapshot.'}
             </p>
           </div>
 
@@ -375,7 +372,7 @@ export default function MonthlyReview() {
                 <>
                   <Check className="w-4 h-4" />
                   <span>
-                    Save All Snapshots{dirtyCount > 0 ? ` (${dirtyCount})` : ''}
+                    Save All Balances{dirtyCount > 0 ? ` (${dirtyCount})` : ''}
                   </span>
                 </>
               )}
@@ -396,15 +393,15 @@ export default function MonthlyReview() {
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-            <span>Total Positions</span>
+            <span>Account balances</span>
             <Building2 className="w-4 h-4 text-slate-500" />
           </div>
           <div className="text-xl font-bold font-mono text-slate-100">
             {reviewRows.length}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">
-            {reviewRows.filter((r: MonthlyReviewRow) => !r.position.isLiability).length} Assets •{' '}
-            {reviewRows.filter((r: MonthlyReviewRow) => r.position.isLiability).length} Liabilities
+            {valuedRows.filter(({ value }) => value >= 0).length} Assets •{' '}
+            {valuedRows.filter(({ value }) => value < 0).length} Liabilities
           </div>
         </div>
 
@@ -420,8 +417,8 @@ export default function MonthlyReview() {
             </span>
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">
-            {activeCount === 0 ? 'No active positions this month'
-              : pendingCount === 0 ? 'All active positions reconciled' : `${pendingCount} pending updates`}
+            {activeCount === 0 ? 'No active balances this month'
+              : pendingCount === 0 ? 'All active balances reconciled' : `${pendingCount} pending updates`}
           </div>
         </div>
 
@@ -517,7 +514,7 @@ export default function MonthlyReview() {
               type="text"
               value={searchQuery}
               onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-              placeholder="Search positions, accounts, institutions..."
+              placeholder="Search accounts and institutions..."
               className="w-full pl-9 pr-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
             />
             {searchQuery && (
@@ -608,7 +605,7 @@ export default function MonthlyReview() {
               type="button"
               onClick={handleCopyAllPriorToPending}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
-              title="Copy prior valuation to all positions that have not been updated yet"
+              title="Copy prior valuation to all balances that have not been updated yet"
             >
               <FileText className="w-3.5 h-3.5 text-slate-400" />
               <span>Copy Prior to Pending</span>
@@ -633,10 +630,10 @@ export default function MonthlyReview() {
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
               <tr className="bg-slate-900/95 border-b border-slate-800 text-slate-400 text-xs font-semibold uppercase tracking-wider">
-                <th className="py-3 px-4">Position &amp; Account</th>
+                <th className="py-3 px-4">Account</th>
                 <th className="py-3 px-3 text-center">Currency</th>
                 <th className="py-3 px-3 text-right">Prior Valuation</th>
-                <th className="py-3 px-3 text-right">New Valuation Input</th>
+                <th className="py-3 px-3 text-right">New Balance</th>
                 <th className="py-3 px-3 text-right">Period Delta</th>
                 <th className="py-3 px-3 text-right">{isNative ? 'Native Value' : `${defaultCurrency} Equiv.`}</th>
                 <th className="py-3 px-3">Audit Note</th>
@@ -683,20 +680,20 @@ export default function MonthlyReview() {
                   <td colSpan={9} className="py-12 text-center text-slate-500 text-sm">
                     <Wallet className="w-8 h-8 mx-auto mb-2 opacity-40 text-slate-400" />
                     {searchQuery.trim() || filterMode !== 'all'
-                      ? 'No positions match the current filters.'
-                      : 'No positions available for monthly review.'}
+                      ? 'No balances match the current filters.'
+                      : 'No balances available for monthly review.'}
                   </td>
                 </tr>
               ) : (
                 tableRows.map(item => {
-                  if ('positions' in item) {
-                    const { currency, positions } = item;
-                    const subtotal = positions.reduce((total, { delta }) => total + delta, 0);
+                  if ('balances' in item) {
+                    const { currency, balances } = item;
+                    const subtotal = balances.reduce((total, { delta }) => total + delta, 0);
                     return (
                       <tr key={currency} className="bg-slate-800/70">
                         <th colSpan={4} className="px-4 py-2 text-left text-xs font-medium text-slate-300">
                           <span className={`mr-2 rounded-md border px-2 py-0.5 font-mono ${getCurrencyBadgeClasses(currency)}`}>{currency}</span>{' '}
-                          {positions.length} {positions.length === 1 ? 'position' : 'positions'}
+                          {balances.length} {balances.length === 1 ? 'balance' : 'balances'}
                         </th>
                         <td className={`whitespace-nowrap px-3 py-2 text-right font-mono text-xs font-semibold ${amountColor(subtotal)}`}>
                           {formatPeriodDelta(subtotal, currency)}
@@ -707,9 +704,8 @@ export default function MonthlyReview() {
                   }
 
                   const { row, value: currentVal, delta } = item;
-                  const pos = row.position;
-                  const isLiability = pos.isLiability;
-                  const state = rowStates[pos.id] ?? {
+                  const isLiability = currentVal < 0;
+                  const state = rowStates[row.key] ?? {
                     value: 0,
                     notes: '',
                     dirty: false,
@@ -726,7 +722,7 @@ export default function MonthlyReview() {
                       ? (delta / Math.abs(priorVal)) * 100
                       : 0;
 
-                  const fxRate = fxRates[pos.currency];
+                  const fxRate = fxRates[row.currency];
                   const convertedEquiv = fxRate == null && currentVal !== 0 ? null : currentVal * (fxRate ?? 0);
 
                   const rowBg = isLiability
@@ -734,12 +730,12 @@ export default function MonthlyReview() {
                     : 'bg-slate-900/40 hover:bg-slate-800/40 border-b border-slate-800/60';
 
                   return (
-                    <tr key={pos.id} className={`${rowBg} transition-colors group`}>
-                      {/* Column 1: Position & Account */}
+                    <tr key={row.key} className={`${rowBg} transition-colors group`}>
+                      {/* Column 1: Account */}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-slate-100 text-sm">
-                            {pos.name}
+                            {row.account.name}
                           </span>
                           {isLiability && (
                             <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/20">
@@ -756,20 +752,19 @@ export default function MonthlyReview() {
                         <div className="text-xs text-slate-400 flex items-center flex-wrap gap-1.5 mt-0.5">
                           <span>{row.institutionName}</span>
                           <span className="text-slate-600">•</span>
-                          <span>{row.accountName}</span>
-                          {row.accountNumber && (
+                          {row.account.accountNumber && (
                             <span className="text-slate-500 font-mono text-[11px]">
-                              #{row.accountNumber}
+                              #{row.account.accountNumber}
                             </span>
                           )}
-                          {row.accountOwner && (
+                          {row.account.owner && (
                             <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/80 text-[10px] font-medium">
-                              {row.accountOwner}
+                              {row.account.owner}
                             </span>
                           )}
                           <span className="text-slate-600">•</span>
                           <span className="text-slate-500 text-[11px] font-mono">
-                            {pos.assetClass}
+                            {row.account.accountType}
                           </span>
                         </div>
                       </td>
@@ -778,10 +773,10 @@ export default function MonthlyReview() {
                       <td className="py-3 px-3 text-center">
                         <span
                           className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-mono font-medium border ${getCurrencyBadgeClasses(
-                            pos.currency
+                            row.currency
                           )}`}
                         >
-                          {pos.currency}
+                          {row.currency}
                         </span>
                       </td>
 
@@ -790,7 +785,7 @@ export default function MonthlyReview() {
                         {hasPriorSnapshot ? (
                           <div>
                             <div className="font-mono text-sm text-slate-300">
-                              {formatCurrency(priorVal, pos.currency)}
+                              {formatCurrency(priorVal, row.currency)}
                             </div>
                             <div className="text-[10px] font-mono text-slate-500">
                               {getMonthLabel(row.priorSnapshot!.snapshotMonth)}
@@ -803,17 +798,17 @@ export default function MonthlyReview() {
                         )}
                       </td>
 
-                      {/* Column 4: New Valuation Input */}
+                      {/* Column 4: New Balance */}
                       <td className="py-3 px-3 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <input
                             type="number"
                             step="any"
                             disabled={isSaving}
-                            aria-label={`New valuation for ${pos.name} (${pos.currency})`}
+                            aria-label={`Balance for ${row.account.name} (${row.currency})`}
                             value={state.rawInput}
                             onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                              handleValueChange(pos.id, e.target.value)
+                              handleValueChange(row.key, e.target.value)
                             }
                             placeholder="0.00"
                             className={`w-32 sm:w-36 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-100 font-mono text-sm text-right border transition-colors focus:outline-none focus:ring-1 ${
@@ -825,7 +820,7 @@ export default function MonthlyReview() {
                           {hasPriorSnapshot && priorVal !== currentVal && (
                             <button
                               type="button"
-                              onClick={() => handleCopyPrior(pos.id, priorVal)}
+                              onClick={() => handleCopyPrior(row.key, priorVal)}
                               title="Copy prior valuation"
                               className="text-slate-500 hover:text-slate-300 p-1 rounded hover:bg-slate-800 transition-colors opacity-0 group-hover:opacity-100"
                             >
@@ -839,7 +834,7 @@ export default function MonthlyReview() {
                       <td className="py-3 px-3 text-right">
                         <div>
                           <div className={`font-mono text-sm font-semibold ${deltaColor}`}>
-                            {formatPeriodDelta(delta, pos.currency)}
+                            {formatPeriodDelta(delta, row.currency)}
                           </div>
                           {hasPriorSnapshot && priorVal !== 0 && (
                             <div className={`font-mono text-[10px] ${deltaColor} opacity-85`}>
@@ -847,7 +842,7 @@ export default function MonthlyReview() {
                               {deltaPct.toFixed(1)}%
                             </div>
                           )}
-                          {!hasPriorSnapshot && <span className="text-[10px] text-slate-500">New position</span>}
+                          {!hasPriorSnapshot && <span className="text-[10px] text-slate-500">First balance</span>}
                         </div>
                       </td>
 
@@ -855,10 +850,10 @@ export default function MonthlyReview() {
                       <td className="py-3 px-3 text-right">
                         <div>
                           <div className="font-mono text-sm font-medium text-slate-200">
-                            {isNative ? formatCurrency(currentVal, pos.currency)
+                            {isNative ? formatCurrency(currentVal, row.currency)
                               : convertedEquiv === null ? 'Rate missing' : formatCurrency(convertedEquiv, defaultCurrency)}
                           </div>
-                          {!isNative && pos.currency !== defaultCurrency && fxRate != null && (
+                          {!isNative && row.currency !== defaultCurrency && fxRate != null && (
                             <div className="font-mono text-[10px] text-slate-500">
                               @ {fxRate.toFixed(4)}
                             </div>
@@ -873,7 +868,7 @@ export default function MonthlyReview() {
                           disabled={isSaving}
                           value={state.notes}
                           onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                            handleNotesChange(pos.id, e.target.value)
+                            handleNotesChange(row.key, e.target.value)
                           }
                           placeholder="Optional audit notes..."
                           className={`w-full min-w-[140px] px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs border transition-colors placeholder-slate-500 focus:outline-none focus:ring-1 ${
@@ -908,11 +903,11 @@ export default function MonthlyReview() {
                       <td className="py-3 px-3 text-center">
                         <button
                           type="button"
-                          onClick={() => handleSaveSingle(pos.id)}
+                          onClick={() => handleSaveSingle(row.key)}
                           disabled={isSaving || !isDirty}
                           title={
                             isDirty
-                              ? 'Save snapshot for this position'
+                              ? 'Save snapshot for this account'
                               : 'No unsaved changes'
                           }
                           className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-slate-800 disabled:opacity-20 disabled:hover:text-slate-400 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-not-allowed"

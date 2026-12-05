@@ -67,8 +67,8 @@ export function createApi({ database, currentMonth } = {}) {
         if (path === '/api/audit') return json(response, 200, portfolio.auditLogs(month));
         if (path === '/api/portfolio-snapshots') return json(response, 200, portfolio.portfolioSnapshots());
         if (path === '/api/database') return json(response, 200, portfolio.status());
-        const history = /^\/api\/positions\/([^/]+)\/snapshots$/.exec(path);
-        if (history) return json(response, 200, portfolio.positionSnapshots(decodeURIComponent(history[1])));
+        const history = /^\/api\/accounts\/([^/]+)\/balances$/.exec(path);
+        if (history) return json(response, 200, portfolio.accountHistory(decodeURIComponent(history[1])));
       }
       if (path === '/api/review' && method === 'PUT') {
         return json(response, 200, portfolio.saveReview(month, await readJson(request)));
@@ -88,7 +88,7 @@ export function createApi({ database, currentMonth } = {}) {
         portfolio.restore(backup);
         return json(response, 200, portfolio.status());
       }
-      const entity = /^\/api\/(institutions|accounts|positions)(?:\/([^/]+))?$/.exec(path);
+      const entity = /^\/api\/(institutions|accounts)(?:\/([^/]+))?$/.exec(path);
       if (entity) {
         const [, table, key] = entity;
         const id = key && decodeURIComponent(key);

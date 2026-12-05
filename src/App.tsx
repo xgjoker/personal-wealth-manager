@@ -4,14 +4,14 @@ import MonthSelector from './components/MonthSelector';
 import CurrencyToggle from './components/CurrencyToggle';
 import HistoricalBanner from './components/HistoricalBanner';
 import Dashboard from './pages/Dashboard';
-import Positions from './pages/Positions';
+import Accounts from './pages/Accounts';
 import MonthlyReview from './pages/MonthlyReview';
 import ExchangeRates from './pages/ExchangeRates';
 import BackupAudit from './pages/BackupAudit';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/positions', label: 'Positions', icon: Building2 },
+  { to: '/accounts', label: 'Accounts', icon: Building2 },
   { to: '/review', label: 'Monthly Review', icon: ClipboardCheck },
   { to: '/exchange-rates', label: 'Exchange Rates', icon: ArrowUpDown },
   { to: '/backup', label: 'Backup & Audit', icon: Database },
@@ -82,7 +82,8 @@ export default function App() {
       <main className="max-w-7xl mx-auto px-4 py-4">
         <Routes>
           <Route path="/" element={<Dashboard />} />
-          <Route path="/positions" element={<Positions />} />
+          <Route path="/accounts" element={<Accounts />} />
+          <Route path="/positions" element={<Accounts />} />
           <Route path="/review" element={<MonthlyReview />} />
           <Route path="/exchange-rates" element={<ExchangeRates />} />
           <Route path="/backup" element={<BackupAudit />} />

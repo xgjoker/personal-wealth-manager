@@ -191,20 +191,20 @@ export default function Dashboard() {
   const isNative = currencyMode === 'native' || !hasConvertedTotals;
   const targetCur = summary.targetCurrency;
 
-  const assetPositionsCount = summary.assetClassBreakdown
+  const assetBalanceCount = summary.assetClassBreakdown
     .filter((r) => r.assetClass !== 'LIABILITY')
-    .reduce((acc, r) => acc + r.positionCount, 0);
+    .reduce((acc, r) => acc + r.balanceCount, 0);
 
-  const valuationPercentage = summary.positionsTotal > 0
-    ? Math.round((summary.positionsUpdated / summary.positionsTotal) * 100)
+  const valuationPercentage = summary.balancesTotal > 0
+    ? Math.round((summary.balancesUpdated / summary.balancesTotal) * 100)
     : 0;
 
   return (
     <div className={`space-y-6 transition-opacity duration-200 ${loading ? 'opacity-80' : 'opacity-100'}`}>
-      {summary.positionsTotal === 0 && (
+      {summary.balancesTotal === 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm">
-          <p className="text-slate-300">No positions for this month. Add an institution, account, and position to get started.</p>
-          <button type="button" onClick={() => navigate('/positions')} className="font-medium text-emerald-400">Open Positions</button>
+          <p className="text-slate-300">No accounts for this month. Add an institution and an account to get started.</p>
+          <button type="button" onClick={() => navigate('/accounts')} className="font-medium text-emerald-400">Open Accounts</button>
         </div>
       )}
       {currencyMode === 'default' && !hasConvertedTotals && (
@@ -288,14 +288,14 @@ export default function Dashboard() {
                   {formatCurrency(summary.totalAssetsConverted, targetCur)}
                 </div>
                 <div className="text-xs text-slate-400 mt-1">
-                  {assetPositionsCount} {assetPositionsCount === 1 ? 'position' : 'positions'}
+                  {assetBalanceCount} {assetBalanceCount === 1 ? 'balance' : 'balances'}
                 </div>
               </>
             )}
           </div>
 
           {/* Mini stacked bar for allocation */}
-          {hasConvertedTotals && assetPositionsCount > 0 && <div className="mt-4">
+          {hasConvertedTotals && assetBalanceCount > 0 && <div className="mt-4">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
               <span className="text-[11px] uppercase font-medium text-slate-500">Allocation</span>
               <span className="text-[11px] text-slate-400 font-mono">100%</span>
@@ -355,7 +355,7 @@ export default function Dashboard() {
             )}
           </div>
 
-          {hasConvertedTotals && summary.positionsTotal > 0 && <div className="mt-4">
+          {hasConvertedTotals && summary.balancesTotal > 0 && <div className="mt-4">
             <div className="flex items-center justify-between text-xs mb-1.5">
               <span className="text-[11px] uppercase font-medium text-slate-500">Debt-to-Asset Ratio</span>
               <span className="font-mono font-semibold text-rose-400">{summary.debtToAssetRatio.toFixed(1)}%</span>
@@ -379,12 +379,12 @@ export default function Dashboard() {
       {/* ── Bottom 3-Col Grid ── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-        {/* 4. Asset Class Allocation Table (lg:col-span-2) */}
+        {/* 4. Account Allocation Table (lg:col-span-2) */}
         <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col justify-between">
           <div>
             <div className="p-5 border-b border-slate-800 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-semibold text-slate-100">Asset Class Allocation</h3>
+                <h3 className="text-base font-semibold text-slate-100">Account Allocation</h3>
                 <p className="text-xs text-slate-400 mt-0.5">Distribution across asset categories and obligations</p>
               </div>
               <div className="text-xs font-mono text-slate-500">
@@ -397,7 +397,7 @@ export default function Dashboard() {
                 <thead>
                   <tr className="border-b border-slate-800 bg-slate-950/40 text-[11px] uppercase font-semibold text-slate-400 tracking-wider">
                     <th className="py-3 px-4">Class</th>
-                    <th className="py-3 px-4">Positions</th>
+                    <th className="py-3 px-4">Balances</th>
                     <th className="py-3 px-4">Native Values</th>
                     <th className="py-3 px-4 text-right">
                       {isNative ? 'By Currency' : `${targetCur} Equivalent`}
@@ -430,9 +430,9 @@ export default function Dashboard() {
                           </div>
                         </td>
 
-                        {/* Positions description */}
+                        {/* Balances description */}
                         <td className="py-3.5 px-4 whitespace-nowrap text-xs text-slate-400">
-                          {row.positionCount} {row.positionCount === 1 ? 'position' : 'positions'}
+                          {row.balanceCount} {row.balanceCount === 1 ? 'balance' : 'balances'}
                         </td>
 
                         {/* Native Values (always shown as text) */}
@@ -517,13 +517,13 @@ export default function Dashboard() {
             </div>
 
             <div className="my-5 space-y-4">
-              {/* Positions updated / positionsTotal */}
+              {/* Balances updated / balancesTotal */}
               <div>
                 <div className="flex items-center justify-between text-xs mb-1.5">
                   <span className="text-slate-400">Valuations Updated</span>
                   <span className="font-mono text-slate-200">
-                    <span className="font-bold text-emerald-400">{summary.positionsUpdated}</span>
-                    <span className="text-slate-500"> / {summary.positionsTotal}</span>
+                    <span className="font-bold text-emerald-400">{summary.balancesUpdated}</span>
+                    <span className="text-slate-500"> / {summary.balancesTotal}</span>
                   </span>
                 </div>
                 <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
@@ -534,9 +534,9 @@ export default function Dashboard() {
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1.5">
                   <span>
-                    {summary.positionsUpdated === summary.positionsTotal
-                      ? 'All positions up to date'
-                      : `${summary.positionsTotal - summary.positionsUpdated} pending update`}
+                    {summary.balancesUpdated === summary.balancesTotal
+                      ? 'All balances up to date'
+                      : `${summary.balancesTotal - summary.balancesUpdated} pending update`}
                   </span>
                   <span className="font-mono">{valuationPercentage}%</span>
                 </div>

@@ -1,9 +1,9 @@
 import type {
   Account, CurrencyCode, DashboardSummary, DbStatus, ExchangeRate, Institution, InstitutionWithAccounts,
-  MonthlyReviewRow, Position, PositionSnapshot, PortfolioSnapshot, AuditLog,
+  MonthlyReviewRow, AccountBalance, PortfolioSnapshot, AuditLog,
 } from '../types';
 
-type Valuation = { positionId: string; nativeValue: number; notes: string };
+type Valuation = { accountId: string; currency: CurrencyCode; nativeValue: number; notes: string };
 type RateInput = { fromCurrency: CurrencyCode; rate: number; effectiveMonth: string };
 type Calendar = { current: string; available: string[] };
 
@@ -41,20 +41,16 @@ export const api = {
     request<Institution>('/institutions', 'POST', data),
   updateInstitution: (id: string, data: Partial<Institution>) =>
     request<Institution>(`/institutions/${encodeURIComponent(id)}`, 'PATCH', data),
-  createAccount: (data: Omit<Account, 'id' | 'createdAt'>) =>
+  createAccount: (data: Omit<Account, 'id' | 'createdAt'> & { initialBalance?: number; balanceMonth?: string }) =>
     request<Account>('/accounts', 'POST', data),
   updateAccount: (id: string, data: Partial<Account>) =>
     request<Account>(`/accounts/${encodeURIComponent(id)}`, 'PATCH', data),
-  createPosition: (data: Omit<Position, 'id' | 'createdAt' | 'lastValuationDate' | 'currentValue'>) =>
-    request<Position>('/positions', 'POST', data),
-  updatePosition: (id: string, data: Partial<Position>) =>
-    request<Position>(`/positions/${encodeURIComponent(id)}`, 'PATCH', data),
-  getPositionSnapshots: (id: string) =>
-    request<PositionSnapshot[]>(`/positions/${encodeURIComponent(id)}/snapshots`),
+  getAccountHistory: (id: string) =>
+    request<AccountBalance[]>(`/accounts/${encodeURIComponent(id)}/balances`),
   getMonthlyReviewData: (month: string) =>
     request<MonthlyReviewRow[]>(byMonth('/review', month)),
   saveReview: (month: string, valuations: Valuation[], close = false) =>
-    request<{ snapshots: PositionSnapshot[]; portfolio: PortfolioSnapshot | null }>(byMonth('/review', month), 'PUT', { valuations, close }),
+    request<{ snapshots: AccountBalance[]; portfolio: PortfolioSnapshot | null }>(byMonth('/review', month), 'PUT', { valuations, close }),
   getExchangeRates: () => request<ExchangeRate[]>('/exchange-rates'),
   setExchangeRate: (fromCurrency: CurrencyCode, rate: number, effectiveMonth: string) =>
     request<ExchangeRate>('/exchange-rates', 'PUT', { fromCurrency, rate, effectiveMonth }),

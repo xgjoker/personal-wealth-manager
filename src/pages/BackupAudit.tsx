@@ -33,7 +33,6 @@ interface RestorePreview {
   counts?: {
     institutions: number;
     accounts: number;
-    positions: number;
     snapshots: number;
     auditLogs: number;
   };
@@ -289,6 +288,7 @@ export default function BackupAudit() {
           throw new Error('File does not contain a valid JSON object.');
         }
         const tables = ['institutions', 'accounts', 'positions', 'positionSnapshots', 'exchangeRates', 'portfolioSnapshots', 'auditLogs'];
+        if (parsed.version === 2) tables.push('accountBalances');
         if (tables.some(table => !Array.isArray(parsed[table]))) {
           throw new Error('The backup is missing one or more required tables.');
         }
@@ -296,8 +296,7 @@ export default function BackupAudit() {
         const counts = {
           institutions: Array.isArray(parsed.institutions) ? parsed.institutions.length : 0,
           accounts: Array.isArray(parsed.accounts) ? parsed.accounts.length : 0,
-          positions: Array.isArray(parsed.positions) ? parsed.positions.length : 0,
-          snapshots: Array.isArray(parsed.positionSnapshots) ? parsed.positionSnapshots.length : 0,
+          snapshots: parsed.version === 2 ? parsed.accountBalances.length : parsed.positionSnapshots.length,
           auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs.length : 0,
         };
 
@@ -511,22 +510,10 @@ export default function BackupAudit() {
                 <div className="text-[11px] text-slate-500 mt-0.5">TFSA, RRSP, etc.</div>
               </div>
 
-              {/* Positions */}
-              <div className="bg-slate-950/50 rounded-lg p-3 border border-slate-800/80 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-slate-400 mb-1">
-                  <span className="text-xs font-medium">Positions</span>
-                  <TrendingUp className="w-4 h-4 text-emerald-400" />
-                </div>
-                <div className="font-mono text-lg font-bold text-slate-100">
-                  {dbStatus?.positionCount ?? 0}
-                </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Assets & debts</div>
-              </div>
-
               {/* Snapshots */}
               <div className="bg-slate-950/50 rounded-lg p-3 border border-slate-800/80 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-slate-400 mb-1">
-                  <span className="text-xs font-medium">Snapshots</span>
+                  <span className="text-xs font-medium">Balance records</span>
                   <History className="w-4 h-4 text-purple-400" />
                 </div>
                 <div className="font-mono text-lg font-bold text-slate-100">
@@ -766,12 +753,6 @@ export default function BackupAudit() {
                     <span className="text-slate-400">Accounts:</span>
                     <span className="font-mono font-medium text-slate-200">
                       {restorePreview.counts.accounts}
-                    </span>
-                  </div>
-                  <div className="bg-slate-950/50 p-2.5 rounded border border-slate-800 flex justify-between items-center">
-                    <span className="text-slate-400">Positions:</span>
-                    <span className="font-mono font-medium text-slate-200">
-                      {restorePreview.counts.positions}
                     </span>
                   </div>
                   <div className="bg-slate-950/50 p-2.5 rounded border border-slate-800 flex justify-between items-center">

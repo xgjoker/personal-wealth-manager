@@ -1,20 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
-import { ApiError, tables } from './database.mjs';
+import { ApiError, migratePositionBalances, tables } from './database.mjs';
 
 const currencies = ['CAD', 'USD', 'EUR', 'GBP', 'CNY', 'HKD'];
 const assetClasses = {
   CASH: ['Cash & Savings', '#10b981'],
-  ETF: ['ETFs & Index Funds', '#3b82f6'],
-  STOCK: ['Individual Stocks', '#f59e0b'],
+  INVESTMENT: ['Investment Accounts', '#3b82f6'],
   GIC: ['GICs (Guaranteed Investment Certificates)', '#8b5cf6'],
   PROPERTY: ['Real Estate / Property', '#06b6d4'],
   LIABILITY: ['Liabilities', '#ef4444'],
+  OTHER: ['Other Accounts', '#94a3b8'],
 };
 const entities = {
   institutions: ['Institution', ['name', 'type'], { notes: '' }],
   accounts: ['Account', ['institutionId', 'name', 'accountType'], { owner: '', accountNumber: '', notes: '' }],
-  positions: ['Position', ['accountId', 'name'], { notes: '' }],
+};
+const accountClasses = {
+  Chequing: 'CASH', Savings: 'CASH', Cash: 'CASH', TFSA: 'INVESTMENT', RRSP: 'INVESTMENT',
+  'Non-Registered': 'INVESTMENT', GIC: 'GIC', Property: 'PROPERTY',
 };
 
 export function localMonth() {
@@ -25,10 +28,6 @@ function shiftMonth(month, offset) {
   const [year, number] = month.split('-').map(Number);
   const calendar = new Date(Date.UTC(year, number - 1 + offset, 1));
   return calendar.toISOString().slice(0, 7);
-}
-function monthEnd(month) {
-  const [year, number] = month.split('-').map(Number);
-  return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
 }
 const emptyPools = () => Object.fromEntries(currencies.map(currency => [currency, 0]));
 const cents = (value) => Math.sign(value) * Math.round((Math.abs(value) + Number.EPSILON) * 100) / 100;
@@ -93,22 +92,17 @@ export function createPortfolio(db, currentMonth = localMonth) {
       if (table === 'accounts') {
         byId('institutions', row.institutionId);
         row.currency = member(fields.currency, currencies, 'currency');
-      }
-      if (table === 'positions') {
-        byId('accounts', row.accountId);
-        row.currency = member(fields.currency, currencies, 'currency');
-        row.assetClass = member(fields.assetClass, Object.keys(assetClasses), 'asset class');
-        if (typeof fields.isLiability !== 'boolean') invalid('Invalid liability flag.');
-        row.isLiability = fields.isLiability;
-        row.currentValue = existing?.currentValue ?? 0;
-        row.lastValuationDate = existing?.lastValuationDate ?? '';
-        if (existing && (existing.currency !== row.currency || existing.isLiability !== row.isLiability)
-          && db.get('positionSnapshots', 'WHERE positionId = ? LIMIT 1', id)) {
-          throw new ApiError(409, 'Currency and liability status cannot change after valuations have been saved.');
+        if (existing && existing.currency !== row.currency
+          && db.get('accountBalances', 'WHERE accountId = ? LIMIT 1', id)) {
+          throw new ApiError(409, 'The account currency cannot change after balances have been saved.');
         }
       }
       db.put(table, row);
       audit(type, row.id, `${type.toUpperCase()}_${id ? 'UPDATED' : 'CREATED'}`, row.name);
+      if (table === 'accounts' && !id && input.initialBalance !== undefined) {
+        const month = monthValue(input.balanceMonth ?? currentMonth());
+        saveValuation(month, { accountId: row.id, currency: row.currency, nativeValue: input.initialBalance }, fx(month));
+      }
       return row;
     });
   }
@@ -122,7 +116,7 @@ export function createPortfolio(db, currentMonth = localMonth) {
   }
   function months() {
     const current = currentMonth();
-    const stored = db.query(`SELECT snapshotMonth AS month FROM positionSnapshots
+    const stored = db.query(`SELECT snapshotMonth AS month FROM accountBalances
       UNION SELECT effectiveMonth FROM exchangeRates
       UNION SELECT snapshotMonth FROM portfolioSnapshots`).map(row => row.month);
     const all = [...stored, shiftMonth(current, -11), current].sort();
@@ -144,19 +138,30 @@ export function createPortfolio(db, currentMonth = localMonth) {
       currency, currency === target ? 1 : cad[currency] && cad[target] ? cad[currency] / cad[target] : null,
     ]));
   }
-  function monthPositions(month) {
+  function monthBalances(month) {
     monthValue(month);
-    const current = new Map(db.all('positionSnapshots', 'WHERE snapshotMonth = ?', month).map(snap => [snap.positionId, snap]));
+    const current = new Map();
     const prior = new Map();
-    for (const snapshot of db.all('positionSnapshots', 'WHERE snapshotMonth < ? ORDER BY snapshotMonth DESC', month)) {
-      if (!prior.has(snapshot.positionId)) prior.set(snapshot.positionId, snapshot);
+    const currenciesByAccount = new Map();
+    for (const snapshot of db.all('accountBalances', 'WHERE snapshotMonth <= ? ORDER BY snapshotMonth DESC', month)) {
+      const key = `${snapshot.accountId}:${snapshot.currency}`;
+      const balances = snapshot.snapshotMonth === month ? current : prior;
+      if (!balances.has(key)) balances.set(key, snapshot);
+      const accountCurrencies = currenciesByAccount.get(snapshot.accountId) ?? new Set();
+      accountCurrencies.add(snapshot.currency);
+      currenciesByAccount.set(snapshot.accountId, accountCurrencies);
     }
-    return list('positions').map(position => ({
-      position,
-      priorSnapshot: prior.get(position.id) ?? null,
-      currentSnapshot: current.get(position.id) ?? null,
-    }));
+    return list('accounts').flatMap(account => {
+      const recorded = currenciesByAccount.get(account.id);
+      const codes = recorded ?? new Set([account.currency]);
+      return [...codes].map(currency => {
+        const key = `${account.id}:${currency}`;
+        return { key, account, currency, priorSnapshot: prior.get(key) ?? null, currentSnapshot: current.get(key) ?? null };
+      });
+    });
   }
+  const activeInMonth = ({ account, currentSnapshot, priorSnapshot }, month) =>
+    currentSnapshot || priorSnapshot || account.createdAt.slice(0, 7) <= month;
   function dashboard(month, targetCurrency = 'CAD') {
     const rates = fx(month, targetCurrency);
     const nativePools = emptyPools();
@@ -166,16 +171,17 @@ export function createPortfolio(db, currentMonth = localMonth) {
     const classes = new Map();
     let totalAssetsConverted = 0;
     let totalLiabilitiesConverted = 0;
-    let positionsUpdated = 0;
-    const positions = monthPositions(month).filter(({ position, currentSnapshot, priorSnapshot }) =>
-      currentSnapshot || priorSnapshot || position.createdAt.slice(0, 7) <= month);
-    for (const { position, currentSnapshot, priorSnapshot } of positions) {
-      const { currency, assetClass, isLiability } = position;
+    let balancesUpdated = 0;
+    const balances = monthBalances(month).filter(row => activeInMonth(row, month));
+    for (const { account, currency, currentSnapshot, priorSnapshot } of balances) {
       const value = currentSnapshot?.nativeValue ?? priorSnapshot?.nativeValue ?? 0;
+      const isLiability = value < 0;
+      const accountClass = Object.hasOwn(accountClasses, account.accountType) ? accountClasses[account.accountType] : 'OTHER';
+      const assetClass = isLiability ? 'LIABILITY' : accountClass;
       const rate = rates[currency];
       if (rate === null && value !== 0) missing.add(currency);
       const converted = value * (rate ?? 0);
-      positionsUpdated += Number(Boolean(currentSnapshot));
+      balancesUpdated += Number(Boolean(currentSnapshot));
       nativePools[currency] += value;
       if (isLiability) {
         nativeLiabilitiesPools[currency] += value;
@@ -184,8 +190,8 @@ export function createPortfolio(db, currentMonth = localMonth) {
         nativeAssetsPools[currency] += value;
         totalAssetsConverted += converted;
       }
-      const aggregate = classes.get(assetClass) ?? { positionCount: 0, convertedValue: 0, nativeTotals: {} };
-      aggregate.positionCount++;
+      const aggregate = classes.get(assetClass) ?? { balanceCount: 0, convertedValue: 0, nativeTotals: {} };
+      aggregate.balanceCount++;
       aggregate.convertedValue += converted;
       aggregate.nativeTotals[currency] = (aggregate.nativeTotals[currency] ?? 0) + value;
       classes.set(assetClass, aggregate);
@@ -207,55 +213,48 @@ export function createPortfolio(db, currentMonth = localMonth) {
       totalAssetsConverted: cents(totalAssetsConverted),
       totalLiabilitiesConverted: cents(totalLiabilitiesConverted),
       debtToAssetRatio: totalAssetsConverted ? Math.round(Math.abs(totalLiabilitiesConverted / totalAssetsConverted) * 1000) / 10 : 0,
-      positionsUpdated, positionsTotal: positions.length,
+      balancesUpdated, balancesTotal: balances.length,
       portfolioSnapshotExists: Boolean(db.get('portfolioSnapshots', 'WHERE snapshotMonth = ?', month)),
     };
   }
   function hierarchy(month) {
-    const positions = monthPositions(month).filter(({ position, currentSnapshot, priorSnapshot }) =>
-      currentSnapshot || priorSnapshot || position.createdAt.slice(0, 7) <= month);
-    const accounts = list('accounts');
+    const balancesByAccount = new Map();
+    for (const { account, ...balance } of monthBalances(month)) {
+      const balances = balancesByAccount.get(account.id) ?? [];
+      balances.push(balance);
+      balancesByAccount.set(account.id, balances);
+    }
+    const accounts = list('accounts').map(account => ({ ...account, balances: balancesByAccount.get(account.id) }));
     return list('institutions').map(institution => ({
       ...institution,
-      accounts: accounts.filter(account => account.institutionId === institution.id).map(account => ({
-        ...account,
-        positions: positions.filter(({ position }) => position.accountId === account.id).map(({ position, currentSnapshot, priorSnapshot }) => {
-          const snapshot = currentSnapshot ?? priorSnapshot;
-          return { ...position, currentValue: snapshot?.nativeValue ?? 0, lastValuationDate: snapshot ? monthEnd(snapshot.snapshotMonth) : '' };
-        }),
-      })),
+      accounts: accounts.filter(account => account.institutionId === institution.id),
     }));
   }
   function review(month) {
-    const accounts = new Map(list('accounts').map(account => [account.id, account]));
     const institutions = new Map(list('institutions').map(institution => [institution.id, institution]));
-    return monthPositions(month).map(row => {
-      const account = accounts.get(row.position.accountId);
-      return {
-        ...row, accountName: account.name, accountOwner: account.owner,
-        accountNumber: account.accountNumber, institutionName: institutions.get(account.institutionId).name,
-      };
-    });
+    return monthBalances(month).filter(row => activeInMonth(row, month)).map(row => ({
+      ...row, institutionName: institutions.get(row.account.institutionId).name,
+    }));
   }
   function saveValuation(month, input, cadRates) {
-    const { positionId, nativeValue, notes } = object(input);
-    const position = byId('positions', string(positionId, 'position ID', true));
+    const { accountId, currency, nativeValue, notes } = object(input);
+    const account = byId('accounts', string(accountId, 'account ID', true));
+    member(currency, currencies, 'currency');
+    if (currency !== account.currency && !db.get('accountBalances', 'WHERE accountId = ? AND currency = ? AND snapshotMonth <= ? LIMIT 1', account.id, currency, month)) {
+      invalid('Use the currency defined on this account.');
+    }
     const value = cents(numeric(nativeValue, 'valuation'));
-    if (position.isLiability && value > 0) invalid('Enter liability valuations as negative amounts.');
     const note = string(notes ?? '', 'notes');
-    const rate = cadRates[position.currency];
-    const existing = db.get('positionSnapshots', 'WHERE positionId = ? AND snapshotMonth = ?', position.id, month);
+    const rate = cadRates[currency];
+    const existing = db.get('accountBalances', 'WHERE accountId = ? AND currency = ? AND snapshotMonth = ?', account.id, currency, month);
     if (existing?.nativeValue === value && existing.notes === note && existing.fxRateUsed === rate) return existing;
-    const snapshot = db.put('positionSnapshots', {
-      id: existing?.id ?? randomUUID(), positionId: position.id, snapshotMonth: month, nativeValue: value,
+    const snapshot = db.put('accountBalances', {
+      id: existing?.id ?? randomUUID(), accountId: account.id, currency, snapshotMonth: month, nativeValue: value,
       cadValue: rate === null ? null : cents(value * rate), fxRateUsed: rate, notes: note,
       createdAt: existing?.createdAt ?? now(),
     });
-    if (!position.lastValuationDate || month >= position.lastValuationDate.slice(0, 7)) {
-      db.put('positions', { ...position, currentValue: value, lastValuationDate: monthEnd(month) });
-    }
     db.run('DELETE FROM portfolioSnapshots WHERE snapshotMonth = ?', month);
-    audit('Position', position.id, existing ? 'SNAPSHOT_UPDATED' : 'SNAPSHOT_CREATED', `${position.name}: ${value} ${position.currency}`, month);
+    audit('Account', account.id, existing ? 'SNAPSHOT_UPDATED' : 'SNAPSHOT_CREATED', `${account.name}: ${value} ${currency}`, month);
     return snapshot;
   }
   function closeMonth(month) {
@@ -263,8 +262,8 @@ export function createPortfolio(db, currentMonth = localMonth) {
     if (summary.missingFxCurrencies.length) {
       throw new ApiError(409, `Add CAD exchange rates for ${summary.missingFxCurrencies.join(', ')} before closing this month.`);
     }
-    if (summary.positionsTotal === 0 || summary.positionsUpdated !== summary.positionsTotal) {
-      throw new ApiError(409, 'Save valuations for every position before closing this month.');
+    if (summary.balancesTotal === 0 || summary.balancesUpdated !== summary.balancesTotal) {
+      throw new ApiError(409, 'Save balances for every account before closing this month.');
     }
     const existing = db.get('portfolioSnapshots', 'WHERE snapshotMonth = ?', month);
     if (existing) return existing;
@@ -317,25 +316,27 @@ export function createPortfolio(db, currentMonth = localMonth) {
     return {
       filePath: db.path, sizeBytes: db.path === ':memory:' ? 0 : statSync(db.path).size,
       institutionCount: count('institutions'), accountCount: count('accounts'),
-      positionCount: count('positions'), snapshotCount: count('positionSnapshots'), auditLogCount: count('auditLogs'),
+      snapshotCount: count('accountBalances'), auditLogCount: count('auditLogs'),
       closedMonths: db.query('SELECT snapshotMonth FROM portfolioSnapshots ORDER BY snapshotMonth').map(row => row.snapshotMonth),
     };
   }
   function backup() {
     return db.transaction(() => {
       audit('System', '', 'DB_BACKED_UP', 'Exported JSON backup');
-      return { version: 1, ...Object.fromEntries(Object.keys(tables).map(table => [table, db.all(table, 'ORDER BY rowid')])) };
+      return { version: 2, ...Object.fromEntries(Object.keys(tables).map(table => [table, db.all(table, 'ORDER BY rowid')])) };
     });
   }
   function restore(payload, { seed = false } = {}) {
     const backup = object(payload);
-    if (backup.version !== 1 && backup.version !== undefined) invalid('Unsupported backup version.');
+    if (![undefined, 1, 2].includes(backup.version)) invalid('Unsupported backup version.');
     const tableNames = Object.keys(tables);
-    for (const table of tableNames) if (!Array.isArray(backup[table])) invalid(`Backup is missing the ${table} table.`);
+    const legacy = backup.version !== 2;
+    const restoreTables = legacy ? tableNames.filter(table => table !== 'accountBalances') : tableNames;
+    for (const table of restoreTables) if (!Array.isArray(backup[table])) invalid(`Backup is missing the ${table} table.`);
     db.transaction(() => {
       if (seed && tableNames.some(table => db.get(table, 'LIMIT 1'))) throw new ApiError(409, 'The demo database already contains records.');
       for (const table of [...tableNames].reverse()) db.run(`DELETE FROM ${table}`);
-      for (const table of tableNames) {
+      for (const table of restoreTables) {
         const ids = new Set();
         for (const entry of backup[table]) {
           const row = object(entry);
@@ -362,12 +363,13 @@ export function createPortfolio(db, currentMonth = localMonth) {
           db.put(table, row);
         }
       }
+      if (legacy) db.run(migratePositionBalances);
       if (!seed) audit('System', '', 'DB_RESTORED', 'Restored JSON backup');
     });
   }
   return {
     currentMonth, months, dashboard, fx, list, writeEntity, deleteEntity, hierarchy, review, saveReview,
-    positionSnapshots: id => db.all('positionSnapshots', 'WHERE positionId = ? ORDER BY snapshotMonth DESC', id),
+    accountHistory: id => db.all('accountBalances', 'WHERE accountId = ? ORDER BY snapshotMonth DESC, currency', id),
     portfolioSnapshots: () => db.all('portfolioSnapshots', 'ORDER BY snapshotMonth DESC'),
     exchangeRates: () => db.all('exchangeRates', 'ORDER BY effectiveMonth DESC, fromCurrency'),
     setRate: data => db.transaction(() => writeRate(data, 'MANUAL')),

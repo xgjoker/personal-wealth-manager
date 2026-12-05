@@ -4,6 +4,8 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
+import { openDatabase } from '../server/database.mjs';
 import { createApi } from '../server/http.mjs';
 import { localMonth } from '../server/portfolio.mjs';
 
@@ -41,26 +43,27 @@ test('starts empty, persists user records and valuations, and restores backups a
     server = await listen(path);
     const request = (...args) => server.request(...args);
     const post = (path, body) => request(path, { method: 'POST', body, status: 201 });
-    const valuation = (positionId, nativeValue, notes = '') => ({ positionId, nativeValue, notes });
+    const valuation = ({ id: accountId, currency }, nativeValue, notes = '') => ({ accountId, currency, nativeValue, notes });
     const save = (valuations, close = false, status = 200, period = month) =>
       request(`/review?month=${period}`, { method: 'PUT', body: { valuations, close }, status });
     assert.deepEqual(await request('/institutions'), []);
     assert.deepEqual(await request('/exchange-rates'), []);
     assert.deepEqual(await request('/audit'), []);
-    assert.equal((await request('/database')).positionCount, 0);
+    assert.equal((await request('/database')).accountCount, 0);
     assert.equal((await request('/months')).available.at(-1), month);
     assert.equal((await request(`/dashboard?month=${month}`)).netWorthConverted, 0);
     await request('/database', { status: 403, headers: { origin: 'https://example.invalid' } });
     await post('/institutions', { name: 'Test institution', type: 'Bank' });
     const [institution] = await request('/institutions');
-    const account = await post('/accounts', { institutionId: institution.id, name: 'Test account', accountType: 'Cash', currency: 'CAD' });
-    const asset = await post('/positions', { accountId: account.id, name: 'Test foreign asset', isLiability: false, assetClass: 'CASH', currency: 'USD' });
-    const debt = await post('/positions', { accountId: account.id, name: 'Test debt', isLiability: true, assetClass: 'LIABILITY', currency: 'CAD' });
-    assert.equal((await request(`/hierarchy?month=${localMonth()}`))[0].accounts[0].positions.length, 2);
+    const asset = await post('/accounts', { institutionId: institution.id, name: 'Test foreign account', accountType: 'Cash', currency: 'USD' });
+    const debt = await post('/accounts', { institutionId: institution.id, name: 'Test debt', accountType: 'Mortgage', currency: 'CAD', initialBalance: -2, balanceMonth: month });
+    assert.equal((await request(`/hierarchy?month=${localMonth()}`))[0].accounts.length, 2);
+    assert.equal((await request(`/accounts/${debt.id}/balances`))[0].nativeValue, -2);
+    await request('/positions', { status: 404 });
     await request(`/institutions/${institution.id}`, { method: 'DELETE', body: {}, status: 409 });
-    await save([valuation(asset.id, 8), valuation(debt.id, 2)], false, 400);
-    assert.equal((await request('/database')).snapshotCount, 0);
-    const draft = await save([valuation(asset.id, 10, 'test note'), valuation(debt.id, -2)]);
+    await save([valuation(asset, 8), valuation({ ...debt, currency: 'EUR' }, 2)], false, 400);
+    assert.equal((await request('/database')).snapshotCount, 1);
+    const draft = await save([valuation(asset, 10, 'test note'), valuation(debt, -2)]);
     assert.equal(draft.snapshots[0].cadValue, null);
     assert.deepEqual((await request(`/dashboard?month=${month}`)).missingFxCurrencies, ['USD']);
     await save([], true, 409);
@@ -73,25 +76,26 @@ test('starts empty, persists user records and valuations, and restores backups a
     const closed = await save([], true);
     assert.equal(closed.portfolio.netWorthCad, 13);
     assert.equal((await save([], true)).portfolio.id, closed.portfolio.id);
-    await save([valuation(asset.id, 4)], false, 200, '2026-09');
-    assert.equal((await request('/positions')).find(position => position.id === asset.id).currentValue, 10);
-    assert.equal((await request(`/review?month=${month}`)).find(row => row.position.id === asset.id).priorSnapshot.nativeValue, 4);
+    await save([valuation(asset, 4)], false, 200, '2026-09');
+    assert.equal((await request(`/accounts/${asset.id}/balances`))[0].nativeValue, 10);
+    assert.equal((await request(`/review?month=${month}`)).find(row => row.account.id === asset.id).priorSnapshot.nativeValue, 4);
     assert.equal((await request('/dashboard?month=2027-01')).netWorthConverted, 13);
 
     const backup = await request('/backup', { method: 'POST', body: {} });
-    assert.equal(backup.version, 1);
-    assert.equal(backup.positionSnapshots.length, 3);
+    assert.equal(backup.version, 2);
+    assert.equal(backup.accountBalances.length, 3);
+    assert.deepEqual(backup.positions, []);
     await server.close();
     server = await listen(path);
     assert.equal((await request('/database')).snapshotCount, 3);
-    assert.equal((await request(`/hierarchy?month=${month}`))[0].accounts[0].positions.length, 2);
+    assert.equal((await request(`/hierarchy?month=${month}`))[0].accounts[0].balances[0].currentSnapshot.nativeValue, 10);
     const badBackup = structuredClone(backup);
     badBackup.accounts[0].institutionId = 'missing';
     await request('/backup/restore', { method: 'POST', body: badBackup, status: 409 });
     assert.equal((await request('/database')).snapshotCount, 3);
-    await request(`/accounts/${account.id}`, { method: 'PATCH', body: { name: 'Renamed test account' } });
+    await request(`/accounts/${asset.id}`, { method: 'PATCH', body: { name: 'Renamed test account' } });
     await request('/backup/restore', { method: 'POST', body: backup });
-    assert.equal((await request('/accounts'))[0].name, 'Test account');
+    assert.equal((await request('/accounts'))[0].name, 'Test foreign account');
     assert.equal((await request('/audit'))[0].action, 'DB_RESTORED');
   } finally {
     if (server) await server.close();
@@ -99,7 +103,7 @@ test('starts empty, persists user records and valuations, and restores backups a
   }
 });
 
-test('synthetic demo is loaded only through an explicit restore', async () => {
+test('restoring a legacy backup combines positions into account balances', async () => {
   const server = await listen(':memory:');
   try {
     const request = server.request;
@@ -108,9 +112,53 @@ test('synthetic demo is loaded only through an explicit restore', async () => {
     await request('/backup/restore', { method: 'POST', body: fixture });
     const status = await request('/database');
     assert.equal(status.institutionCount, 4);
-    assert.equal(status.positionCount, 12);
-    assert.equal(status.snapshotCount, 71);
+    assert.equal(status.accountCount, 10);
+    assert.equal(status.snapshotCount, 59);
+    assert.equal((await request('/accounts/a4/balances'))[0].nativeValue, 50000);
+    const backup = await request('/backup', { method: 'POST', body: {} });
+    assert.equal(backup.positions.length, 12);
+    assert.equal(backup.accountBalances.length, 59);
   } finally {
     await server.close();
+  }
+});
+
+test('upgrades a version 1 database once and keeps currency and history intact', () => {
+  mkdirSync('data', { recursive: true });
+  const directory = mkdtempSync(join(resolve('data'), 'account-migration-'));
+  const path = join(directory, 'legacy.db');
+  try {
+    const legacy = new DatabaseSync(path);
+    try {
+      legacy.exec(readFileSync(new URL('../server/schema.sql', import.meta.url), 'utf8'));
+      legacy.exec(`
+        PRAGMA user_version = 1;
+        INSERT INTO institutions VALUES ('i', 'Test bank', 'Bank', '', '2026-01-01T12:00:00Z');
+        INSERT INTO accounts VALUES ('a', 'i', 'Test account', 'Savings', '', '', 'CAD', '', '2026-01-01T12:00:00Z');
+        INSERT INTO positions VALUES
+          ('p1', 'a', 'First', 'CASH', 'CAD', 0, 10, '', '', '2026-01-01T12:00:00Z'),
+          ('p2', 'a', 'Second', 'CASH', 'CAD', 0, 5, '', '', '2026-01-01T12:00:00Z'),
+          ('p3', 'a', 'Foreign', 'CASH', 'USD', 0, 2, '', '', '2026-01-01T12:00:00Z');
+        INSERT INTO positionSnapshots VALUES
+          ('s1', 'p1', '2026-01', 10, 10, 1, 'Example note', '2026-01-31T12:00:00Z'),
+          ('s2', 'p2', '2026-02', 5, 5, 1, '', '2026-02-28T12:00:00Z'),
+          ('s3', 'p3', '2026-02', 2, NULL, NULL, '', '2026-02-28T12:00:00Z');
+      `);
+    } finally {
+      legacy.close();
+    }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const db = openDatabase(path);
+      try {
+        const balances = db.all('accountBalances', 'ORDER BY snapshotMonth, currency');
+        assert.deepEqual(balances.map(({ currency, nativeValue }) => [currency, nativeValue]), [['CAD', 10], ['CAD', 15], ['USD', 2]]);
+        assert.equal(balances[0].notes, 'Example note');
+        assert.equal(db.all('positionSnapshots').length, 3);
+      } finally {
+        db.close();
+      }
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });

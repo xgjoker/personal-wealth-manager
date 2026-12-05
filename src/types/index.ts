@@ -1,6 +1,6 @@
 // ─── Core Domain Types ───────────────────────────────────────────
 
-export type AssetClass = 'CASH' | 'ETF' | 'STOCK' | 'GIC' | 'PROPERTY' | 'LIABILITY';
+export type AssetClass = 'CASH' | 'INVESTMENT' | 'GIC' | 'PROPERTY' | 'LIABILITY' | 'OTHER';
 export type CurrencyCode = 'CAD' | 'USD' | 'EUR' | 'GBP' | 'CNY' | 'HKD';
 export type CurrencyMode = 'default' | 'native';
 export type FXSource = 'MANUAL' | 'CSV';
@@ -35,22 +35,10 @@ export interface Account {
   createdAt: string;
 }
 
-export interface Position {
+export interface AccountBalance {
   id: string;
   accountId: string;
-  name: string;
-  assetClass: AssetClass;
   currency: CurrencyCode;
-  isLiability: boolean;
-  currentValue: number;
-  lastValuationDate: string; // ISO date
-  notes: string;
-  createdAt: string;
-}
-
-export interface PositionSnapshot {
-  id: string;
-  positionId: string;
   snapshotMonth: string;    // YYYY-MM
   nativeValue: number;
   cadValue: number | null;
@@ -92,21 +80,23 @@ export interface PortfolioSnapshot {
 // ─── Derived / View Models ───────────────────────────────────────
 
 export interface InstitutionWithAccounts extends Institution {
-  accounts: AccountWithPositions[];
+  accounts: AccountWithBalances[];
 }
 
-export interface AccountWithPositions extends Account {
-  positions: Position[];
+export interface AccountWithBalances extends Account {
+  balances: BalanceLine[];
 }
 
-export interface MonthlyReviewRow {
-  position: Position;
-  accountName: string;
-  accountOwner: string;
-  accountNumber: string;
+export interface BalanceLine {
+  key: string;
+  currency: CurrencyCode;
+  priorSnapshot: AccountBalance | null;
+  currentSnapshot: AccountBalance | null;
+}
+
+export interface MonthlyReviewRow extends BalanceLine {
+  account: Account;
   institutionName: string;
-  priorSnapshot: PositionSnapshot | null;
-  currentSnapshot: PositionSnapshot | null;
 }
 
 export interface DashboardSummary {
@@ -121,8 +111,8 @@ export interface DashboardSummary {
   nativeAssetsPools: Record<CurrencyCode, number>;
   nativeLiabilitiesPools: Record<CurrencyCode, number>;
   assetClassBreakdown: AssetClassRow[];
-  positionsUpdated: number;
-  positionsTotal: number;
+  balancesUpdated: number;
+  balancesTotal: number;
   portfolioSnapshotExists: boolean;
 }
 
@@ -130,7 +120,7 @@ export interface AssetClassRow {
   assetClass: AssetClass;
   label: string;
   color: string;
-  positionCount: number;
+  balanceCount: number;
   nativeValues: string;
   nativeTotals: Partial<Record<CurrencyCode, number>>;
   convertedValue: number;
@@ -142,7 +132,6 @@ export interface DbStatus {
   sizeBytes: number;
   institutionCount: number;
   accountCount: number;
-  positionCount: number;
   snapshotCount: number;
   auditLogCount: number;
   closedMonths: string[];

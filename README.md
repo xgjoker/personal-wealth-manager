@@ -14,7 +14,9 @@ npm start
 
 Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/). The first launch creates an empty database at `data/personal-wealth-manager.db`. Later launches reopen that file. The server binds to the local loopback address. Set `PWM_PORT` or `PWM_DATABASE` before launch to choose a different port or database file.
 
-Open **Positions** to add an institution, an account, and a position. Enter valuations in **Monthly Review**. Use negative values for liabilities. **Save All Snapshots** saves edited valuations, and **Close Month** records a portfolio total once all active positions have valuations and any required exchange rates exist.
+Open **Accounts** to add an institution and enter each account's balance. Use negative balances for debts. Update balances on **Accounts** or in **Monthly Review**. **Close Month** records the portfolio total once all active account balances have been saved and any required exchange rates exist.
+
+Existing SQLite databases and version 1 JSON backups are migrated by account, currency, and month. Legacy positions in the same account and currency are summed, with the last available balance carried forward when needed. The original records remain in backup exports, and any additional legacy currencies appear under their original account.
 
 Add monthly CAD rates in **Exchange Rates**. CSV imports use the column order `fromCurrency,rate,effectiveMonth`, with one rate per line. The app uses the most recent rate on or before the selected month. It continues to show original-currency amounts if an exchange rate is missing.
 
